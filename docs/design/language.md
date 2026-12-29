@@ -1,0 +1,99 @@
+# Rule language v1 · proposal
+
+## A document
+
+After any prose, put a final top-level Markdown section titled `Checks`. Accept ATX or setext headings at any depth, with optional leading emoji and whitespace. Reserve this heading alone. Other headings never identify rules. Require one closed, unindented fenced block tagged `yaml` or `yml` and only whitespace after it. Duplicate sections, misplaced check blocks and malformed fences are errors. An ADR with no section appears as uncovered. Authors must explicitly inventory the sentences left to people.
+
+Example for a hypothetical routing decision, including its source text.
+
+When a route points to a page, that page must be registered. The front page must be a possible destination for the home route. No route may redirect back to itself. The labels must make sense to readers.
+
+````markdown
+## Checks
+
+```yaml
+checks:
+  - id: destinations
+    states: When a route points to a page, that page must be registered.
+    when:
+      - route({route})
+      - points({route}, {page:**})
+    then: registered({page:**})
+  - id: home
+    states: The front page must be a possible destination for the home route.
+    possible: points(home, pages/front)
+  - id: loop
+    states: No route may redirect back to itself.
+    when: redirects+({p:**}, {p:**})
+    then: never
+unchecked:
+  - The labels must make sense to readers.
+```
+````
+
+The example seeds only `points`. Requiring `route(home)` to be possible as well would need a second explicit seed. Otherwise the join may never fire. The report warns about `redirects` because it shares no relation with a seed.
+
+## YAML shapes
+
+Read a single UTF-8 YAML 1.2 core document. Reject duplicate or unknown keys, non-string keys, aliases, anchors, explicit tags, merge keys and coercions. Brackets below mean a sequence in YAML, `?` marks an optional property, and `|` separates grammatical alternatives. All scalar fields here are strings. Quote a whole atom in YAML if it contains YAML punctuation that would change parsing. Use block sequences for atoms with commas.
+
+```text
+document  = {checks: [entry…], unchecked?: [sentence…], replaces?: [replacement…]}
+entry     = {id: id, states: sentence, when: body, unless?: guards, then: conclusion}
+          | {id: id, states: sentence, possible: ground}
+body      = atom | [atom, …]
+guards    = guard | [guard, …]
+guard     = {name: [pattern, …], …}
+conclusion = "never" | head
+replacement = {adr: path} | {adr: path, states: sentence, id?: id}
+```
+
+`checks` may be empty. Omitted optional document lists mean empty. Every supplied body, guard, guard list and pattern list is nonempty. A sentence is a nonblank string from the same ADR. An ID is unique within that file, case sensitive, and matches `[a-z][a-z0-9-]*`. Each replacement uses a repository-relative path. See [revision handling](revisions.md). Several checks can quote one sentence and a partially covered sentence may also be unchecked. Duplicate semantic entries with identical normalized quotes are errors. Multiple ADRs may require the same fact.
+
+## Atoms
+
+The following grammar applies after YAML decoding. Names and relation identifiers match `[A-Za-z_][A-Za-z0-9_]*`. All terms match case sensitively. Spaces and tabs are permitted adjacent to parentheses and commas. No other unquoted whitespace is legal. A quoted string is a JSON double-quoted string, including its escapes, decoded exactly once. Use valid Unicode scalar sequences.
+
+```text
+atom       ::= relation ["+"] "(" pattern {"," pattern} ")"
+ground     ::= relation "(" value {"," value} ")"
+head       ::= relation "(" output {"," output} ")"
+pattern    ::= string | whole | part {"/" part}
+part       ::= literal | segment | "**"
+output     ::= string | whole | unit {"/" unit}
+unit       ::= literal | segment
+value      ::= string | literal {"/" literal}
+segment    ::= "{" name "}"
+whole      ::= "{" name ":**}"
+literal    ::= [A-Za-z0-9_@.$~%:#=-]+
+```
+
+In a guard, each pattern is a single argument pattern with no captures. For example, use the YAML scalar `'"archive/a,b"'` to keep a comma inside a quoted literal. A quoted string occupies the whole argument and is always literal, including `"**"` or `"a,b"`. It can denote arbitrary text including the empty string. An unquoted literal denotes itself. Paths have no implicit case folding, dot removal, Unicode normalization or extension inference. Relation arity is a fixed positive integer declared by a source. Every occurrence must agree with it, including seeds. A suffix `+` belongs only to a binary relation in a body. It requires a nonempty directed path. It is neither part of the source name nor legal in a head, guard or seed.
+
+## Matching
+
+1. Split unquoted path patterns and actual values on literal slash, preserving empty components. Treat the empty value as zero components. A literal consumes one equal component. `{x}` consumes exactly one nonempty component. `**` consumes zero or more components, including empty ones. Match the entire argument. Thus `docs/**` matches `docs` and `docs/a/b`. For ambiguous splits enumerate all distinct bindings.
+2. `{x:**}` takes an entire text value, including any slashes. Permit it only as a complete argument. Bind each name in one mode throughout a rule. Reuse requires exact equality across positions, atoms and path endpoints. Scope ends with the entry.
+3. Join all body matches on their shared names. Reusing a fact is allowed. With no shared name use the Cartesian product. An `unless` map suppresses a match if **every** key matches at least one of its listed patterns. A list of maps suppresses a match if any map matches. Guards use bound names as keys and fixed patterns without captures as values. They never consult the fact set. Use one map per exceptional tuple to avoid accidentally allowing a cross product.
+4. For each surviving match, `never` forbids the body. Otherwise substitute the bound names into the head. A head denotes one exact fact. Only segments may appear inside slash templates. Whole captures may only be copied unchanged. New names, anonymous wildcards in outputs, embedded captures such as `pre{x}`, and fact tests in guards fail validation.
+
+For example, `depends({package}, data/billing)` cannot match a two-segment package. The proposed whole capture makes the intended exception reachable.
+
+```yaml
+checks:
+  - id: sole-reader
+    states: Only the billing service reads the billing database.
+    when: depends({package:**}, data/billing)
+    unless: { package: [services/billing] }
+    then: never
+```
+
+The alternative is to retain segment capture alone, write separate rules for each known depth and use one-segment identifiers for graph nodes. That loses coverage for arbitrary depths. A single-segment variable stays useful in `owns(teams/{t}) → registered({t})`.
+
+## Refusal and termination
+
+Fail before evaluation with file, line, entry ID, offending token, reason and a fix. For example `when: edge({x:**}, a)` with `then: edge(prefix/{x:**}, a)` could grow forever. Reject the composite output. Reject `then: ready({other})` when `other` is unbound. Reject negated conditions, counting, alternatives between facts, existential heads, comparisons between variables in guards and expressions outside the grammar. Explain which operation is unsupported when recognizable and suggest moving the sentence to `unchecked`. The parser cannot recognize a mistranslation of English into a valid rule.
+
+Let S contain every nonempty component of the finite input values, seeds and decoded argument constants in rules, including literal template components. Let V contain all original values, all constants and every instantiation of each finite output template with segments from S. Whole copies introduce no new value. Splitting a generated value produces no new nonempty component beyond S. Induction on derivations keeps every argument in V, even when rules feed one another.
+
+There are at most the sum of `|V|^arity` over relation names distinct facts, plus at most `|V|²` reachability pairs per binary relation used with `+`. Bindings and splits are finite. A growing round adds at least one new tuple. Stop on the first unchanged round. The implementation can discover values on demand without allocating the bound. A limit or interrupted run must give exit 2, never a partial pass.
