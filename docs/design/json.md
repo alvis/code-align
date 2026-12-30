@@ -1,6 +1,6 @@
-# Public check report v1 · proposal
+# Public check report v1
 
-`check --format json` writes exactly one newline-terminated UTF-8 JSON object on stdout for a completed run, including a failing one. A fatal problem after JSON mode is selected writes one error envelope on stderr, with no result on stdout. Stricli help, version and usage retain their own interface. Text and Markdown render the same result and escape control characters and untrusted Markdown. They expand references to show ADR number, file, sentence, rule ID and source lines inline.
+`check --format json` writes exactly one newline-terminated UTF-8 JSON object on stdout for a completed run, including a failing one. A fatal problem after JSON mode is selected writes one error envelope on stderr, with no result on stdout. Stricli help, version and usage retain their own interface. Text and Markdown render the same result and escape control characters and untrusted Markdown. They expand references to show document path, sentence, rule ID and evidence locations.
 
 ## Example of a completed check
 
@@ -12,18 +12,19 @@ A required registration is missing. Line 12 supplied the observed link. The miss
   "command": "check",
   "exitCode": 1,
   "base": null,
+  "changes": null,
   "replacement": "whole",
   "documents": [
-    {"path":"docs/adr-2-links.md","number":"2","status":"Accepted","active":true,"unchecked":[],"covered":true}
+    {"path":"docs/2-links.md","number":"2","status":"Accepted","active":true,"scope":[],"unchecked":[],"covered":true}
   ],
   "rules": [
-    {"key":["docs/adr-2-links.md","target"],"line":14,"states":"Every link points to a registered page.","quoteLines":[5],"state":"active","relations":["points","registered"],"forcedMatch":false}
+    {"key":["docs/2-links.md","target"],"line":14,"expression":"{\"when\":\"points({x},{p:**})\",\"then\":\"registered({p:**})\"}","states":"Every link points to a registered page.","quoteLines":[5],"state":"active","relations":["points","registered"],"forcedMatch":false}
   ],
   "findings": [
     {
       "code":"missing-head",
       "match":{
-        "rule":["docs/adr-2-links.md","target"],
+        "rule":["docs/2-links.md","target"],
         "premises":[[["points","home","pages/old"]]],
         "expected":["registered","pages/old"]
       },
@@ -33,7 +34,7 @@ A required registration is missing. Line 12 supplied the observed link. The miss
   ],
   "warnings":[
     {"code":"no-base","message":"Replacement was not checked against a base revision.","rule":null,"at":null},
-    {"code":"no-shared-relation","message":"No relation shared with any possible fact.","rule":["docs/adr-2-links.md","target"],"at":null}
+    {"code":"no-shared-relation","message":"No relation shared with any possible fact.","rule":["docs/2-links.md","target"],"at":{"path":"docs/2-links.md","line":14}}
   ],
   "suspended":[],
   "unseen":[]
@@ -53,15 +54,17 @@ Match     = {rule: Key, premises: Fact[][], expected: Fact?}
 Step      = {rule: Key, fact: Fact, via: index[][]}
 Proof     = {steps: Step[], rule: Key, via: index[][]}
 Excuse    = {id: string, reason: string}
-Document  = {path: string, number: string, status: string, active: boolean,
+Document  = {path: string, number: string?, status: string?, scope: string[], active: boolean,
              unchecked: string[], covered: boolean}
-Rule      = {key: Key, line: positiveInteger, states: string, quoteLines: positiveInteger[],
+Rule      = {key: Key, line: positiveInteger, expression: string, states: string, quoteLines: positiveInteger[],
              state: "active" | "inactive" | "replaced" | "suspended",
              relations: string[], forcedMatch: boolean?}
 Warning   = {code: WarningCode, message: string, rule: Key?, at: At?}
 Suspended = {rule: Key, known: Excuse, proof: Proof}
 Unseen    = {at: At, expression: string}
-Report    = {schemaVersion: 1, command: "check", exitCode: 0 | 1, base: string?,
+Changes   = {paths: string[], affected: Key[], manual: {path: string, sentence: string}[],
+             introduced: index[], existing: index[], unclassified: index[]}
+Report    = {schemaVersion: 1, command: "check", exitCode: 0 | 1, base: string?, changes: Changes?,
              replacement: "whole" | "partial", documents: Document[], rules: Rule[],
              findings: Finding[], warnings: Warning[], suspended: Suspended[], unseen: Unseen[]}
 Finding   = {code: "forbidden" | "missing-head" | "loop", match: Match,
@@ -83,9 +86,10 @@ ErrorCode = "invalid-config" | "invalid-document" | "unsupported-rule" | "invali
 - Each `premises` element corresponds to one body atom in author order. It holds one fact for a direct match or a nonempty path in edge order. `expected` is null for `never`. Use `loop` for a prohibition witnessed by a nonempty return path. `evidence` covers every distinct premise fact with all known locations. An empty locations array means the source supplied none. Computed imports appear in `unseen` with the actual expression and location.
 - `steps` are topologically ordered. A seed has empty `via`. Otherwise each inner array references a direct fact or a path, as above, using zero-based indices strictly earlier than the current step. The final `rule` and `via` identify the prohibition. The [known file](revisions.md) contains a concrete proof example in YAML. Produce a proof by walking the prohibition's premises left to right, emitting each dependency once before its consumer. Replay all edges, body bindings, guards and heads.
 - `known` is null for a live failure. Keep excused findings visible. Document findings always fail. Include the record only for exception errors. Exit 1 iff an unexcused finding exists. Merge identical full and remaining contradictions into one full finding unless a recorded one survives, in which case keep its unexcused remaining finding too.
-- Compare strings by Unicode scalar order, tuples and lists lexicographically, numbers numerically, null first. Order tied derivations by rule key, ordered evidence, then sorted name/value bindings. Prefer shorter paths first. Sort documents by path, rules by key, locations by path and line, warnings by code/key/location/message, suspensions by key and unseen imports by location and expression. Sort findings by code, rule key, grounded evidence, location and exception ID where applicable. Break remaining ties by compact JSON with recursively sorted keys. Preserve explanatory order inside a proof. No timestamps or machine paths.
+- `expression` is a compact JSON string of the authored check without its ID and sentence. `number` and `status` may be null. `changes` is null without a base. With a base, its three index arrays partition the current `findings` by zero-based position. `paths` lists changed paths, `affected` lists checks in review scope and `manual` lists their manual review sentences. Custom observations and obsolete exceptions may be unclassified.
+- Documents use repository path order. Within documents keep author order. Findings retain evaluation order, with document review followed by contradictions, observed breaches and obsolete records. Treat indices as local to the report.
 - Consumers ignore unknown extra fields. Removing fields, changing types or semantics, changing ordering guarantees or extending closed enumerations requires a new schema version. Messages are human text. Branch on codes.
 
 ```json
-{"schemaVersion":1,"command":"check","exitCode":2,"error":{"code":"unknown-relation","message":"No source declares points/2.","at":{"path":"docs/adr-2-links.md","line":16},"rule":["docs/adr-2-links.md","target"]}}
+{"schemaVersion":1,"command":"check","exitCode":2,"error":{"code":"unknown-relation","message":"No source declares points/2.","at":{"path":"docs/2-links.md","line":16},"rule":["docs/2-links.md","target"]}}
 ```

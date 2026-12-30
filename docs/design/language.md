@@ -1,8 +1,8 @@
-# Rule language v1 · proposal
+# Rule language v1
 
 ## A document
 
-After any prose, put a final top-level Markdown section titled `Checks`. Accept ATX or setext headings at any depth, with optional leading emoji and whitespace. Reserve this heading alone. Other headings never identify rules. Require one closed, unindented fenced block tagged `yaml` or `yml` and only whitespace after it. Duplicate sections, misplaced check blocks and malformed fences are errors. An ADR with no section appears as uncovered. Authors must explicitly inventory the sentences left to people.
+After any prose, put a final top-level Markdown section titled `Checks`. Accept ATX or setext headings at any depth, with optional leading emoji and whitespace. Reserve this heading alone. Other headings never identify rules. Require one closed, unindented fenced block tagged `yaml` or `yml` and only whitespace after it. Duplicate sections, misplaced check blocks and malformed fences are errors. A document with no section appears as uncovered. Authors must explicitly inventory the sentences left to people.
 
 Example for a hypothetical routing decision, including its source text.
 
@@ -38,17 +38,19 @@ The example seeds only `points`. Requiring `route(home)` to be possible as well 
 Read a single UTF-8 YAML 1.2 core document. Reject duplicate or unknown keys, non-string keys, aliases, anchors, explicit tags, merge keys and coercions. Brackets below mean a sequence in YAML, `?` marks an optional property, and `|` separates grammatical alternatives. All scalar fields here are strings. Quote a whole atom in YAML if it contains YAML punctuation that would change parsing. Use block sequences for atoms with commas.
 
 ```text
-document  = {checks: [entry…], unchecked?: [sentence…], replaces?: [replacement…]}
+document  = {checks: [entry…], unchecked?: [sentence…], scope?: [glob…], replaces?: [replacement…]}
 entry     = {id: id, states: sentence, when: body, unless?: guards, then: conclusion}
           | {id: id, states: sentence, possible: ground}
 body      = atom | [atom, …]
 guards    = guard | [guard, …]
 guard     = {name: [pattern, …], …}
 conclusion = "never" | head
-replacement = {adr: path} | {adr: path, states: sentence, id?: id}
+replacement = {document: path} | {document: path, states: sentence, id?: id}
 ```
 
-`checks` may be empty. Omitted optional document lists mean empty. Every supplied body, guard, guard list and pattern list is nonempty. A sentence is a nonblank string from the same ADR. An ID is unique within that file, case sensitive, and matches `[a-z][a-z0-9-]*`. Each replacement uses a repository-relative path. See [revision handling](revisions.md). Several checks can quote one sentence and a partially covered sentence may also be unchecked. Duplicate semantic entries with identical normalized quotes are errors. Multiple ADRs may require the same fact.
+`scope` takes repository-relative path globs. A matching changed file or an edit to this document puts its checks and manual questions in the PR summary. An omitted or empty scope includes every change. Enforcement is always repository-wide.
+
+`checks` may be empty. Omitted optional document lists mean empty. Every supplied body, guard, guard list and pattern list is nonempty. A sentence is a nonblank string from the same document. An ID is unique within that file, case sensitive, and matches `[a-z][a-z0-9-]*`. Each replacement uses a repository-relative path. See [revision handling](revisions.md). Several checks can quote one sentence and a partially covered sentence may also be unchecked. Duplicate semantic entries with identical normalized quotes are errors. Multiple documents may require the same fact.
 
 ## Atoms
 
@@ -77,7 +79,7 @@ In a guard, each pattern is a single argument pattern with no captures. For exam
 3. Join all body matches on their shared names. Reusing a fact is allowed. With no shared name use the Cartesian product. An `unless` map suppresses a match if **every** key matches at least one of its listed patterns. A list of maps suppresses a match if any map matches. Guards use bound names as keys and fixed patterns without captures as values. They never consult the fact set. Use one map per exceptional tuple to avoid accidentally allowing a cross product.
 4. For each surviving match, `never` forbids the body. Otherwise substitute the bound names into the head. A head denotes one exact fact. Only segments may appear inside slash templates. Whole captures may only be copied unchanged. New names, anonymous wildcards in outputs, embedded captures such as `pre{x}`, and fact tests in guards fail validation.
 
-For example, `depends({package}, data/billing)` cannot match a two-segment package. The proposed whole capture makes the intended exception reachable.
+For example, `depends({package}, data/billing)` cannot match a two-segment package. The whole capture makes the intended exception reachable.
 
 ```yaml
 checks:

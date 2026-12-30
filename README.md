@@ -7,15 +7,15 @@
 [![Node.js](https://img.shields.io/badge/node-%5E22.13.0%20%7C%2024.x%20%7C%20%E2%89%A526-43853d?style=flat-square)](https://nodejs.org/)
 [![Git](https://img.shields.io/badge/Git-local-F05032?style=flat-square)](https://git-scm.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?style=flat-square)](https://www.typescriptlang.org/)
-[![Design](https://img.shields.io/badge/status-design%20review-f4b642?style=flat-square)](docs/design/README.md)
+[![MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
 
-**Catch the import that breaks a decision. Find the decisions that disagree.**
+**Check pull requests against the decisions your team has written down.**
 
-_Turn the rules in your architecture decision records (ADRs) into local checks. See the sentence behind each failure, the code that broke it, or the chain of decisions that made it impossible to comply._
+_Add checks to a README, team guide or design note. See which line of code broke a rule, or follow the reasoning when two decisions disagree._
 
 </div>
 
-> 🧩 **Design preview.** The CLI is awaiting implementation. The commands and output below illustrate the [proposed interface](docs/design/README.md). There’s no published release to install yet.
+> **Pre-release.** Build from source or use a locally packed tarball. This package has not been published to npm.
 
 <br/>
 <div align="center">
@@ -29,10 +29,10 @@ _Turn the rules in your architecture decision records (ADRs) into local checks. 
 
 ## ⚡ Quick Start
 
-**1. Install the CLI in your repository** once the package is available. Use the local version in CI so everyone runs the same checks.
+**1. Install the CLI in your repository.** In a checkout of code-align, run `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm pack --out /tmp/code-align.tgz`. Then switch to the Git root of the repository you want to check.
 
 ```bash
-npm install --save-dev code-align
+npm install --save-dev /tmp/code-align.tgz
 npx code-align --help
 ```
 
@@ -42,20 +42,23 @@ npx code-align --help
 npx code-align init
 ```
 
-Choose `whole` to replace an accepted ADR in full or `partial` to replace individual rules. There’s no default. Review the generated `alignment.config.ts` and `.github/workflows/code-align.yaml`.
+For a reproducible CI install, store the tarball at a path available to your runner and commit the lockfile.
 
-**3. Add a check to an ADR.** Save this example as `docs/architecture/decisions/adr-7-cli.md`. The `states` field quotes the sentence above the Checks section.
+Choose `whole` if a new document must replace the old one in full. Choose `partial` if a new decision can replace individual rules. There’s no default. Review the generated `alignment.config.ts` and `.github/workflows/code-align.yaml`.
+
+**3. Add a check where the decision lives.** For example, a team might keep this rule in `CONTRIBUTING.md`. Include that file in [your configuration](#-configuration) and put the Checks section at the end. The `states` field quotes the original sentence.
 
 ````markdown
-# ADR-7 · CLI dependencies
+# Contributing
 
-- Status: Accepted
-
-The CLI must never import adapters directly.
+The CLI must never import adapters directly. Keep messages easy to understand.
 
 ## Checks
 
 ```yaml
+scope: [src/cli/**, src/adapters/**]
+unchecked:
+  - Keep messages easy to understand.
 checks:
   - id: cli-boundary
     states: The CLI must never import adapters directly.
@@ -72,7 +75,7 @@ npx code-align facts imports
 npx code-align check --base origin/main
 ```
 
-If `src/cli/run.ts` imports an adapter, the [failure report](#-usage) points to the import. With just this prohibition, expect a warning too. No ADR has yet said which imports must remain possible.
+If `src/cli/run.ts` imports an adapter, the [failure report](#-usage) points to the import. Enable the imports source if your first source file was added after initialization. With just this prohibition, expect a warning too. The guide hasn’t said which imports must remain possible.
 
 ---
 
@@ -80,7 +83,7 @@ If `src/cli/run.ts` imports an adapter, the [failure report](#-usage) points to 
 
 ### 😩 The Problem
 
-A reviewer sees a new import and remembers a decision about layer boundaries. Which ADR said it? Does it still apply? Could an earlier decision actually require that import?
+A reviewer sees a new import and remembers a decision about layer boundaries. Where did the team write it down? Does it still apply? Could an earlier decision actually require that import?
 
 ### 💡 The Solution
 
@@ -93,8 +96,8 @@ Keep the rule next to the sentence. Check the decisions together, then check the
 | Feature | What it gives you |
 | --- | --- |
 | Contradictions | Follow each required possibility through the rules to the prohibition it reaches. |
-| Broken rules | See the ADR, sentence, matching facts, missing requirement and source locations. |
-| Quote checks | Find rules whose original wording disappeared from the ADR. |
+| Broken rules | See the original sentence, matching facts, missing requirement and source locations. |
+| Quote checks | Find rules whose quoted sentence has disappeared from the document. |
 | Decision history | Check replacements against a local Git revision. |
 | Known problems | Record exact exceptions with reasons and fail when they outlive the problem. |
 | Review scope | See manual checks, rules with no related possibility and imports with computed targets. |
@@ -164,13 +167,13 @@ See the [rule language](docs/design/language.md) for valid output templates, uns
 
 ## ⚙ Configuration
 
-Set the ADR glob, required replacement policy and evidence sources in `alignment.config.ts`. For the CLI example, select the source files you want to check.
+Use `decisions` in `alignment.config.ts` to choose Markdown files by path or glob. You can start with a single existing file. Each rule is identified by the document path and its local ID. A title, number and status line are optional.
 
 ```ts
 import { defineConfig } from "code-align"
 
 export default defineConfig({
-  adrs: ["docs/architecture/decisions/**/adr-*.md"],
+  decisions: ["CONTRIBUTING.md", "docs/decisions/**/*.md"],
   replacement: "whole",
   sources: {
     file: true,
@@ -178,6 +181,8 @@ export default defineConfig({
   }
 })
 ```
+
+Checks in selected documents apply by default. Mark a draft with `Status: Draft` to keep it out of force. A superseded status or a `superseded/` folder retires a document. A document with no Checks section appears in `list` as uncovered. The tool reads only the rules you write.
 
 Use [the source contract](docs/design/sources.md) for additional relations. Keep exceptions in `alignment.known.yaml` with the exact evidence and a reason. A recorded contradiction suspends the specified rule while the conflict remains. Reports name the suspension. An obsolete exception fails the check.
 
@@ -198,6 +203,21 @@ npx code-align check --base "$BASE_SHA" --format markdown > alignment.md
 
 ---
 
+### How are PR changes checked?
+
+`--base` resolves a local Git revision. On a PR merge checkout, use the base SHA. On a feature branch, use the common ancestor to avoid including unrelated changes on the target branch.
+
+```bash
+base=$(git merge-base HEAD origin/main)
+npx code-align check --base "$base"
+```
+
+The summary counts Git changes, including both paths of a rename. Optional `scope` globs in a document’s Checks block select which rules and manual questions to highlight. Editing the document itself always includes it. Omitting scope keeps it in every review. Stage new code files to include them in Git’s index.
+
+Every active rule still runs across the checkout. Deleting a file can break a requirement in unchanged code, and a new edge can complete a loop through several old files. Existing violations still fail unless recorded in [the known file](docs/design/revisions.md#known-problems). The checker compares grounded evidence and ignores shifted line numbers. It labels findings it cannot compare safely as unclassified, including those relying on repository commands. It never runs the base revision’s configuration or commands.
+
+---
+
 ## 📖 Usage
 
 ### Find a forbidden import
@@ -207,13 +227,13 @@ npx code-align check --base origin/main
 ```
 
 ```text
-Broken rule · ADR-7 #cli-boundary
-  “The CLI must never import adapters directly.”
-  docs/architecture/decisions/adr-7-cli.md
-  src/cli/run.ts:12 → src/adapters/http.ts
-  imports(src/cli/run.ts, src/adapters/http.ts)
-
-Warning · ADR-7 #cli-boundary shares no relation with a possible fact.
+1 file changed · 1 check in scope · 1 new finding · 0 existing
+In scope · CONTRIBUTING.md#cli-boundary
+Review · CONTRIBUTING.md “Keep messages easy to understand.”
+New · Broken rule · CONTRIBUTING.md#cli-boundary “The CLI must never import adapters directly.”
+  imports(src/cli/run.ts, src/adapters/http.ts) · src/cli/run.ts:1
+Warning · CONTRIBUTING.md#cli-boundary · No relation shared with any possible fact.
+Check failed
 ```
 
 Inspect the evidence with `npx code-align facts imports`. Move the dependency behind the permitted boundary, then run the check again.
@@ -226,20 +246,17 @@ npx code-align check
 
 ```text
 Contradiction
-  file(packages/search/index.ts)  must stay possible · ADR-3 #search
-    “The search package must be allowed to have an entry point.”
-  file(docs/search/index.md)      required by ADR-4 #package-guide
-    “Every package with an entry point must have a guide.”
-  file(docs/search/index.md)      forbidden by ADR-8 #no-guides
-    “Package guides must never use the path `docs/{name}/index.md`.”
-
-Replacement was not checked against a base revision.
+  [1] file(packages/search/index.ts) must stay possible · docs/decisions/search.md#search “The search package must be allowed to have an entry point.”
+  [2] file(docs/search/index.md) required by docs/decisions/guides.md#package-guide “Every package with an entry point must have a guide.” using [1]
+  forbidden by docs/decisions/layout.md#no-guides “Package guides must never use the path `docs/{name}/index.md`.” using [2]
+Warning · Replacement was not checked against a base revision.
+Check failed
 ```
 
-The first and last steps come from the following entries in ADR-3 and ADR-8 respectively. The middle step uses the guide rule [above](#-rules).
+The first and last steps come from the two files below. The middle step uses the [guide rule](#-rules) in `docs/decisions/guides.md`.
 
 ```yaml
-# ADR-3
+# docs/decisions/search.md
 checks:
   - id: search
     states: The search package must be allowed to have an entry point.
@@ -247,7 +264,7 @@ checks:
 ```
 
 ```yaml
-# ADR-8
+# docs/decisions/layout.md
 checks:
   - id: no-guides
     states: Package guides must never use the path `docs/{name}/index.md`.
@@ -274,7 +291,7 @@ A completed check writes one JSON object to stdout, even when it finds violation
 | `code-align init` | Ask for a replacement policy and write the settings and example workflow. |
 | `code-align init --force` | Allow existing setup files to be overwritten. |
 | `code-align check` | Find contradictions, broken rules, stale quotes and unused exceptions. |
-| `--base <revision>` | Compare ADRs with a local commit, branch or tag. |
+| `--base <revision>` | Compare decisions with a local commit, branch or tag. |
 | `--format text\|markdown\|json` | Choose the check report format. Text is the default. |
 | `code-align facts [relation]` | Print all collected facts or filter by one relation. |
 | `code-align list` | Show decisions, rules, possibilities, coverage warnings and manual checks. |
@@ -294,9 +311,20 @@ A bare `code-align` invocation shows help and returns Stricli’s `UnknownComman
 
 ## 🔧 Maintenance
 
-The planned contributor setup uses pnpm and [Presetter 10](https://github.com/alvis/presetter/tree/v10.0.0). TypeScript 7 checks types. [tsrs](https://github.com/oxc-project/tsrs) builds the ESM package. A separate Lean 4.37.1 job compares the evaluators on at least 10,000 generated cases.
+The contributor setup uses pnpm and [Presetter 10](https://github.com/alvis/presetter/tree/v10.0.0). TypeScript 7 checks types. [tsrs](https://github.com/oxc-project/tsrs) builds the ESM package. A separate Lean 4.37.1 job compares the evaluators on at least 10,000 generated cases.
 
-Review the [design decisions](docs/architecture/decisions/), [verification plan](docs/design/evaluation.md) and [dependency choices](docs/design/dependencies.md) before implementation.
+Review the [design decisions](docs/architecture/decisions/), [verification plan](docs/design/evaluation.md) and [dependency choices](docs/design/dependencies.md). See [drafting rules for human review](docs/drafting-checks.md).
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+pnpm typecheck
+pnpm test:coverage
+(cd lean && lake build)
+pnpm compare
+bash scripts/test-comparison.sh
+node bin/cli.js check
+```
 
 ---
 
@@ -312,6 +340,6 @@ _Built for teams that want to know which decision a change affects._
 
 ## 📄 License
 
-Planned for release under the [MIT License](https://opensource.org/license/mit).
+Distributed under the [MIT License](LICENSE).
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](https://opensource.org/license/mit)

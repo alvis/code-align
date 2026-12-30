@@ -1,0 +1,93 @@
+name: Quality
+on: [pull_request, push]
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    uses: alvis/presetter/.github/workflows/quality.yaml@v10.0.0
+    with:
+      node-version: '24'
+      conflict-gate: false
+      changed-only: false
+
+  comparison:
+    name: Lean comparison and decision checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+          auto-config: 'false'
+          build: 'true'
+          use-mathlib-cache: 'false'
+          use-github-cache: 'false'
+      - run: pnpm compare
+      - run: bash scripts/test-comparison.sh
+      - name: Check this repository
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          args=()
+          if [[ -n "$BASE_SHA" ]]; then args+=(--base "$BASE_SHA"); fi
+          node bin/cli.js check "${args[@]}" --format markdown >> "$GITHUB_STEP_SUMMARY"
+
+  package:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Test the published file layout in an empty repository
+        run: |
+          pnpm pack --out "$RUNNER_TEMP/code-align.tgz"
+          cd "$(mktemp -d)"
+          git init -q
+          npm install --no-audit --no-fund "$RUNNER_TEMP/code-align.tgz"
+          printf 'whole\n' | node_modules/.bin/code-align init
+          node_modules/.bin/code-align check
+          if node_modules/.bin/code-align init <<< whole; then exit 1; fi
+          mkdir -p src/cli src/adapters
+          echo 'export const adapter = 1' > src/adapters/http.ts
+          echo 'import "../adapters/http.js"' > src/cli/run.ts
+          cat > CONTRIBUTING.md <<'EOF'
+          Keep adapters out of the CLI.
+
+          ## Checks
+
+          ```yaml
+          checks:
+            - id: boundary
+              states: Keep adapters out of the CLI.
+              when: imports(src/cli/**, src/adapters/**)
+              then: never
+          ```
+          EOF
+          git add CONTRIBUTING.md src
+          printf 'partial\n' | node_modules/.bin/code-align init --force
+          status=0
+          node_modules/.bin/code-align check > report || status=$?
+          test "$status" = 1
+          grep -F 'CONTRIBUTING.md#boundary' report
+          grep -F 'src/cli/run.ts:1' report

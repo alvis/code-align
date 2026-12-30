@@ -1,0 +1,59 @@
+{
+  "name": "code-align",
+  "version": "0.0.0",
+  "description": "Check code and pull requests against decisions written in Markdown",
+  "repository": "github:alvis/code-align",
+  "license": "MIT",
+  "type": "module",
+  "imports": {
+    "#*": "./src/*.ts"
+  },
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    }
+  },
+  "bin": {
+    "code-align": "./bin/cli.js"
+  },
+  "scripts": {
+    "build": "run build",
+    "compare": "node scripts/compare.mjs",
+    "lint": "run lint --",
+    "prepare": "run prepare",
+    "test": "run test --",
+    "test:coverage": "run test:coverage --",
+    "test:watch": "run test:watch --",
+    "typecheck": "run typecheck --"
+  },
+  "dependencies": {
+    "@stricli/core": "1.3.0",
+    "@typescript/native": "npm:typescript@7.1.2",
+    "jiti": "2.7.0",
+    "mdast-util-from-markdown": "2.1.0",
+    "picomatch": "4.0.7",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@presetter/preset-esm": "10.0.0",
+    "@presetter/preset-node": "10.0.0",
+    "@presetter/preset-strict": "10.0.0",
+    "@types/node": "^24.19.5",
+    "@types/picomatch": "^4.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "presetter": "^10.0.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "imports": {
+      "#*": "./lib/*.js"
+    }
+  }
+}

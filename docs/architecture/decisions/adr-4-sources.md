@@ -1,10 +1,10 @@
 # ADR-4 (K4) Evidence from local sources
 
-- Status: Proposed
+- Status: Accepted
 
 A false negative in extraction can make an invalid change pass. Embedding a recogniser for each team's conventions would make the package depend on its consumers.
 
-## Proposal
+## Decision
 
 Offer tracked files, workspace dependencies and resolved JavaScript and TypeScript imports. Require a declared, validated local command for other relations. Distinguish a complete empty relation from one the command omitted. Fail on unreadable sources and unresolved local literals. Surface computed targets separately. The [source contract](../../design/sources.md) defines the boundaries and the trust placed in repository code.
 

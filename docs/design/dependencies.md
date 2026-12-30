@@ -1,8 +1,8 @@
-# Package and dependency choices · awaiting approval
+# Package and dependency choices
 
-## Runtime candidates
+## Runtime dependencies
 
-Stricli is settled for the CLI. The chosen build stack is Presetter 10 with TypeScript 7 and tsrs. Shipping the compiler for runtime import extraction remains a separate decision. Versions are the inspected candidate releases. Recheck documentation, engine ranges and packaging at implementation time.
+Stricli is settled for the CLI. The chosen build stack is Presetter 10 with TypeScript 7 and tsrs. The npm package ships the native compiler for import extraction.
 
 | Purpose | Recommendation | Alternative and trade-off |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Stricli is settled for the CLI. The chosen build stack is Presetter 10 with Type
 | Globs | [`picomatch` 4.0.7](https://github.com/micromatch/picomatch#readme) over paths, including historical Git trees | Node's `path.matchesGlob` is experimental at the Node floor. A custom subset would need a separate workspace glob solution. |
 | Settings | [`jiti` 2.7.0](https://github.com/unjs/jiti#readme) async import with filesystem cache disabled | Use compiler transpilation and a Node loader to save a dependency, at the cost of maintaining ESM resolution for local TS helpers. [Node 22.13](https://nodejs.org/download/release/v22.13.0/docs/api/typescript.html) still needs a flag for native stripping and supports only restricted syntax. |
 
-The proposed set has six direct runtime dependencies including Stricli. For imports, start one local compiler service per invocation, load each project once, use `getResolvedModuleFromModuleSpecifier` for program references and retain source locations from the AST. Close the compiler service on success and failure. Measure startup and check the native binary on both Linux and macOS in an installed package. Load it only when the import source is enabled. No added package for Git, process execution, prompting, validation, colors, report rendering or test case generation.
+The package has six direct runtime dependencies including Stricli. For imports, start one local compiler service per invocation, load each project once, use `getResolvedModuleFromModuleSpecifier` for program references and retain source locations from the AST. Close the compiler service on success and failure. Measure startup and check the native binary on both Linux and macOS in an installed package. Load it only when the import source is enabled. No added package for Git, process execution, prompting, validation, colors, report rendering or test case generation.
 
 ## Presetter 10, TypeScript 7 and tsrs
 
@@ -25,9 +25,9 @@ Follow the [standalone manifest](https://github.com/alvis/presetter/blob/v10.0.0
 | `pnpm build` | [tsrs](https://github.com/oxc-project/tsrs#readme) emits JavaScript and declarations using the generated build configuration. The preset runs `tsc-alias` once for ESM paths. |
 | Lint and other development tools | Keep the generated `typescript` compatibility alias for tools that still need the TypeScript 6 JavaScript API. It is development-only. |
 
-If the runtime proposal is approved, move the native alias into runtime dependencies at `npm:typescript@7.1.2` so consumers receive it under the same name. Import its explicit subpaths. Keep tsrs and the compatibility alias out of the shipped runtime dependencies. If another parser is selected, retain the native compiler as a development dependency. In either case, keep the generated build and typecheck delegates.
+Keep the native alias into runtime dependencies at `npm:typescript@7.1.2` so consumers receive it under the same name. Import its explicit subpaths. Keep tsrs and the compatibility alias out of the shipped runtime dependencies. Keep the generated build and typecheck delegates.
 
-## Setup after approval
+## Setup
 
 Use pnpm and `presetter use` on a minimal standalone manifest. Compare the resulting files and delegates to [standalone](https://github.com/alvis/presetter/tree/v10.0.0/examples/standalone), then configure the requested `preset("code-align", { extends: [esm, node, strict] })` in that order. Let Presetter generate all owned files. Check the [migration guide](https://github.com/alvis/presetter/blob/main/website/docs/tutorials/migration-guides/v9-to-v10.md) for forwarded `--`, build extensions and Vitest projects. Keep a single MIT ESM package, Node `^22.13.0 || ^24.0.0 || >=26.0.0`, `#*` into `./src/*.ts` and `publishConfig.imports` into `./lib/*.js`. Expose the typed configuration helper at the package root. Verify actual packed contents and imports, including omission of Lean and examples. No publishing step.
 

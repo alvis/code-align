@@ -1,0 +1,9 @@
+name = "alignment"
+defaultTargets = ["compare"]
+
+[[lean_lib]]
+name = "Method"
+
+[[lean_exe]]
+name = "compare"
+root = "Main"

@@ -1,10 +1,10 @@
 # ADR-3 (C3) Keep rules beside their source
 
-- Status: Proposed
+- Status: Accepted
 
 Line numbers move. Bullet numbers change across templates. A central rule registry would require authors to find and update two representations of an accepted decision.
 
-## Proposal
+## Decision
 
 Use a final Checks section with one YAML block. Match the quoted sentence against the same document outside that block. Use a local ID for human-readable diagnostics and for distinguishing several checks of the same sentence. Keep the sentence in every replacement reference. See [document syntax](../../design/language.md) and [revision handling](../../design/revisions.md).
 

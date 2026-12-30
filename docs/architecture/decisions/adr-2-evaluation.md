@@ -1,10 +1,10 @@
 # ADR-2 (C2) One meaning for two evaluators
 
-- Status: Proposed
+- Status: Accepted
 
 Distributing a proof assistant would add a second installation to every CI job. A single TypeScript implementation would leave subtle errors in joins and reachability harder to detect.
 
-## Proposal
+## Decision
 
 Ship the TypeScript evaluator in the npm package. Keep an independently executable Lean 4.37.1 model and the supplied ground consistency theorem under `lean/`. The theorem relates existence to the absence of a forced prohibition. The [verification plan](../../design/evaluation.md) separates that theorem from the additional proofs and differential tests. Agreement on finite samples cannot prove the TypeScript program correct.
 
