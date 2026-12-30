@@ -193,3 +193,19 @@ it('refuses to overwrite through symlinks even when forced', async () => {
   expect(() => initialize(root, 'partial', true)).toThrow('symbolic link');
   expect(readFileSync(root + '/other', 'utf8')).toBe('safe');
 });
+it('limits historical reads to relevant evidence while validating all enabled sources today', async () => {
+  const { root, write, commit, run } = repository();
+  write(file, setup({ ...config, sources: { file: true, depends: true } }));
+  write('Guide.md', doc());
+  write('tmp/old', '');
+  commit();
+  write('package.json', {});
+  run('mv', 'Guide.md', 'Moved.md');
+  write('tmp/new', '');
+  run('add', 'tmp/new');
+  const { report } = await inspect(root, base);
+  expect(report.changes).toMatchObject({ introduced: [0], existing: [1] });
+  expect(report.exitCode).toBe(1);
+  write('package.json', 'invalid');
+  await expect(inspect(root, base)).rejects.toThrow();
+});
