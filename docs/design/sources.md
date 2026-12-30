@@ -5,7 +5,7 @@
 `alignment.config.ts` default-exports the result of `defineConfig` from the package root. Provide types and validate at runtime. The following is an example of the proposed interface, with placeholders chosen by a repository.
 
 ```ts
-import { defineConfig } from "alignment-check"
+import { defineConfig } from "code-align"
 
 export default defineConfig({
   adrs: ["docs/architecture/decisions/**/adr-*.md"],

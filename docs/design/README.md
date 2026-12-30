@@ -1,6 +1,6 @@
-# alignment-check · design review
+# code-align · design review
 
-**Stage 1 only.** All seven choices below need approval. There is no implementation or trial in this change.
+**[alvis/code-align](https://github.com/alvis/code-align) · Stage 1 only.** All seven choices below need approval. There is no implementation or trial in this change.
 
 A pass means that the active, unexcused structural checks held for the observations supplied, and that the remaining rules admit a world containing all required possibilities together. A pass says nothing about unrecorded sentences, translations that change their meaning or facts a source missed. A passing report can include known problems, computed imports and an unchecked revision history. Reports must make those limits visible.
 
@@ -16,7 +16,7 @@ A pass means that the active, unexcused structural checks held for the observati
 | [C6 · exceptions](../architecture/decisions/adr-6-known-problems.md) | Use exact grounded evidence and explanations in one file. | Approve checking the full set before suspension and the remainder afterwards, including failure on a new conflict involving a suspended rule? |
 | K7 · evidence | Trial the public import matrix and obtain an independent private pass/fail result. | Approve those two release gates and the procedure below? |
 
-Also choose the [runtime dependencies](dependencies.md) and approve the [versioned JSON contract](json.md). The proposed imports parser is TypeScript 6.0.3. The other additions are `yaml`, `mdast-util-from-markdown`, `picomatch` and `jiti`. Stricli is already settled.
+Also choose the [runtime dependencies](dependencies.md) and approve the [versioned JSON contract](json.md). Presetter 10, TypeScript 7 for type checking and tsrs for compilation are settled. For import extraction we propose reusing the TypeScript 7.1.2 native API at runtime. The other additions are `yaml`, `mdast-util-from-markdown`, `picomatch` and `jiti`. Stricli is already settled.
 
 ### Why these questions matter
 
@@ -28,10 +28,10 @@ Also choose the [runtime dependencies](dependencies.md) and approve the [version
 
 | Invocation | Behaviour |
 | --- | --- |
-| `alignment-check init [--force]` | Ask for `whole` or `partial` without a default. Allow a piped answer. On EOF without a valid choice fail before writing. Preflight both `alignment.config.ts` and `.github/workflows/alignment-check.yaml`, refuse collisions without force and avoid half-written pairs. Emit a fork-safe local check with a checked-out base. |
-| `alignment-check check [--base <revision>] [--format text\|markdown\|json]` | Default to text. Discover decisions, validate and compare them, collect evidence, evaluate both questions and reconcile known entries. Print all completed findings with evidence. |
-| `alignment-check list` | Show each document, status, rules, seeds, retirement reasons, coverage warnings, suspensions and manual sentences. Evaluate the decision closure without extracting checkout facts. |
-| `alignment-check facts [relation]` | Show sorted observed tuples and locations, source scopes, unseen imports and current suspensions. Apply the filter only to displayed tuples. |
+| `code-align init [--force]` | Ask for `whole` or `partial` without a default. Allow a piped answer. On EOF without a valid choice fail before writing. Preflight both `alignment.config.ts` and `.github/workflows/code-align.yaml`, refuse collisions without force and avoid half-written pairs. Emit a fork-safe local check with a checked-out base. |
+| `code-align check [--base <revision>] [--format text\|markdown\|json]` | Default to text. Discover decisions, validate and compare them, collect evidence, evaluate both questions and reconcile known entries. Print all completed findings with evidence. |
+| `code-align list` | Show each document, status, rules, seeds, retirement reasons, coverage warnings, suspensions and manual sentences. Evaluate the decision closure without extracting checkout facts. |
+| `code-align facts [relation]` | Show sorted observed tuples and locations, source scopes, unseen imports and current suspensions. Apply the filter only to displayed tuples. |
 
 `list` and `facts` are inspection commands. They report applicable document failures and contradictions, and leave checkout enforcement and stale code-exception detection to `check`. Completed clean results use exit 0, unexcused findings use 1 and an incomplete run uses 2. Results go to stdout and execution diagnostics go to stderr. Preserve negative Stricli usage codes. Document shell wrapping of negative values.
 
@@ -47,4 +47,4 @@ Use disposable local copies only. In the [public layer decision](https://github.
 
 Run the independent private trial only with authorized access, with all material and logs outside this project. Confirm the baseline, discovery before exceptions, clean result with the required record and detection of every planted mistake. Return only pass or fail. No private inputs, fixtures, names or results belong in public history.
 
-After approval, proceed in order through the proof and engines, readers, commands and reports, then trials, package smoke tests, README and the guide for drafting rules for human review.
+After approval, proceed in order through the proof and engines, readers, commands and reports, then trials, package smoke tests, verification of the [draft README](../../README.md) and the guide for drafting rules for human review.
