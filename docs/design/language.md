@@ -6,13 +6,13 @@ Write a decision in a Markdown paragraph or list item. Code-align recognizes com
 
 Separate sentences with a period, question mark or exclamation mark followed by whitespace. A final period is optional. The keywords are case-insensitive. Paths and names are case-sensitive. A path can have Markdown backticks. You can use Markdown emphasis. Repeated copies of a sentence share a check and retain all their source lines.
 
-| Sentence | Generated expression |
-| --- | --- |
+| Sentence                                                                    | Generated expression                                                   |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Every file matching packages/{name}/index.ts requires docs/{name}/index.md. | `file(packages/{name}/index.ts)` requires `file(docs/{name}/index.md)` |
-| The file packages/search/index.ts must be allowed. | `possible` for `file(packages/search/index.ts)` |
-| Files matching docs/{name}/index.md are forbidden. | Forbid `file(docs/{name}/index.md)` |
-| Files in src/cli must not import from src/adapters. | Forbid `imports(src/cli/**, src/adapters/**)` |
-| Every file in originals must have a matching file in copies. | `file(originals/{filename})` requires `file(copies/{filename})` |
+| The file packages/search/index.ts must be allowed.                          | `possible` for `file(packages/search/index.ts)`                        |
+| Files matching docs/{name}/index.md are forbidden.                          | Forbid `file(docs/{name}/index.md)`                                    |
+| Files in src/cli must not import from src/adapters.                         | Forbid `imports(src/cli/**, src/adapters/**)`                          |
+| Every file in originals must have a matching file in copies.                | `file(originals/{filename})` requires `file(copies/{filename})`        |
 
 Import bans also accept “Every file” in place of “Files” and “must never” in place of “must not”. A matching filename means the same immediate child in both folders.
 
@@ -25,6 +25,23 @@ Code-align recognizes a few direct instructions about tracked paths. It also kee
 - “`assets/` is organized by medium. The allowed subfolders are a closed set: `icons/`, `photos/`.” checks the immediate subfolder names below `assets/`. Files directly in `assets/` are allowed. Both sentences must appear together in the same paragraph. An ambiguous preceding sentence leaves the list for review.
 
 These checks accept literal paths in backticks. They cannot tell whether a file belongs in an allowed folder. Test them against local examples before relying on them.
+
+### Checks from source observations
+
+With [syntax and configuration sources](sources.md) enabled, the local parser can recognize additional obligations. It keeps the original text in review because these checks often cover only one part of a decision. Examples include the following.
+
+| Source sentence                                                | What triggers a finding                                                 |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| In `src/ui/`, never call `transport.send()`.                   | A direct call with that spelling under the named path                   |
+| Do not instantiate `LegacyClient`.                             | A direct `new LegacyClient` expression                                  |
+| Tests must not use `any`.                                      | An explicit `any` in a file selected by both the syntax and test globs  |
+| Mixed type and runtime imports are forbidden.                  | Type-only and ordinary bindings in one static import                    |
+| Double type assertions are forbidden.                          | An assertion nested directly inside another assertion                   |
+| `build.json` must contain the key `target`.                    | The selected file was parsed and has no such key                        |
+| `release.json` must set `audit` to `true`.                     | The selected file lacks that exact boolean setting                      |
+| Each package in `libs/<name>` must be named `@org/lib-<name>`. | An observed package manifest in that folder lacks the matching npm name |
+
+It can also read literal JSON mappings following a directive such as “Keep both mappings in `links.json`”. A selected file must exist for these conditional checks to fire. Examples alone do not create obligations. An exception or uncertain scope can leave the passage entirely in review. Inspect the exact generated checks with `code-align list`. Their IDs start with `syntax-` and use sixteen hexadecimal digits from a hash of the check fields.
 
 ### Repository vocabulary
 

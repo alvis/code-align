@@ -83,26 +83,30 @@ Write the decision once. Code-align translates supported sentences locally, chec
 
 ## 🚀 Key Features
 
-| Feature | What it gives you |
-| --- | --- |
-| Contradictions | Follow each required possibility through the rules to the prohibition it reaches. |
-| Broken rules | See the original sentence, matching facts, missing requirement and source locations. |
-| Automatic translation | Inspect the rule generated from each recognized sentence with `code-align list`. |
-| Quote checks | Find rules whose quoted sentence has disappeared from the document. |
-| Decision history | Check replacements against a local Git revision. |
-| Known problems | Record exact exceptions with reasons and fail when they outlive the problem. |
-| Review scope | See manual checks, rules with no related possibility and imports with computed targets. |
+| Feature               | What it gives you                                                                       |
+| --------------------- | --------------------------------------------------------------------------------------- |
+| Contradictions        | Follow each required possibility through the rules to the prohibition it reaches.       |
+| Broken rules          | See the original sentence, matching facts, missing requirement and source locations.    |
+| Automatic translation | Inspect the rule generated from each recognized sentence with `code-align list`.        |
+| Quote checks          | Find rules whose quoted sentence has disappeared from the document.                     |
+| Decision history      | Check replacements against a local Git revision.                                        |
+| Known problems        | Record exact exceptions with reasons and fail when they outlive the problem.            |
+| Review scope          | See manual checks, rules with no related possibility and imports with computed targets. |
 
 ---
 
 ## 🧰 Support Matrix
 
-| Source | Fact | What it covers |
-| --- | --- | --- |
-| Workspace manifests | `depends(from, to)` | Dependencies between local package folders |
-| TypeScript and JavaScript | `imports(from, to)` | Static, type-only, re-exported and literal dynamic imports, including path aliases and package imports |
-| Git index | `file(path)` | Tracked paths, including files already tracked before an ignore rule was added |
-| Repository command | Your named relations | Validated JSON with fixed arities and optional file and line evidence |
+| Source                    | Fact                                                                      | What it covers                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Workspace manifests       | `depends(from, to)`                                                       | Dependencies between local package folders                                                             |
+| TypeScript and JavaScript | `imports(from, to)`                                                       | Static, type-only, re-exported and literal dynamic imports, including path aliases and package imports |
+| Calls and callbacks       | `calls`, `constructs`, `callIn`, `importedCallIn`                         | Direct calls, constructors and calls inside inline callbacks, including verified named imports         |
+| TypeScript syntax         | `typeUse`, `declares`, `implements`, `assertion`                          | Explicit types, declarations, implementations and assertions                                           |
+| Source conventions        | `testFile`, `sourceLanguage`, `suffix`, `moduleSpecifier`, `importSyntax` | Test scope, filenames and import syntax                                                                |
+| Configuration             | `configFile`, `configKey`, `config`, `npmName`                            | Parsed files, nested keys, scalar values and package names                                             |
+| Git index                 | `file(path)`                                                              | Tracked paths, including files already tracked before an ignore rule was added                         |
+| Repository command        | Your named relations                                                      | Validated JSON with fixed arities and optional file and line evidence                                  |
 
 Untracked files, including ignored untracked files, never appear in `file`. Computed imports such as `import(pluginName)` appear as unseen. An unreadable source or unresolved local literal stops the check.
 
@@ -132,16 +136,16 @@ A tracked `packages/search/index.ts` requires a tracked `docs/search/index.md`. 
 
 The [sentence reference](docs/design/language.md) lists all supported forms. Unrecognized sentences go to **Review**. Read the generated expressions in `code-align list` to verify which paths and facts the checker uses. Existing documents with explicit `checks` keep those entries.
 
-| Syntax | Meaning |
-| --- | --- |
-| `when` | Match one fact or join a list of facts. Repeated names must agree. |
-| `then: never` | Forbid each matching case. |
-| `then: file(docs/index.md)` | Require this fact for every match. |
-| `possible` | Keep a specific fact possible alongside all other possibilities. |
+| Syntax                        | Meaning                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------- |
+| `when`                        | Match one fact or join a list of facts. Repeated names must agree.        |
+| `then: never`                 | Forbid each matching case.                                                |
+| `then: file(docs/index.md)`   | Require this fact for every match.                                        |
+| `possible`                    | Keep a specific fact possible alongside all other possibilities.          |
 | `{name}` · `**` · `{path:**}` | Bind one segment, match any number of segments, or capture a whole value. |
-| `unless` | Exempt bindings that match fixed values or patterns. |
-| `imports+({p:**}, {p:**})` | Find a nonempty path from a file back to itself. |
-| `unchecked` | List sentences that still need a person’s review. |
+| `unless`                      | Exempt bindings that match fixed values or patterns.                      |
+| `imports+({p:**}, {p:**})`    | Find a nonempty path from a file back to itself.                          |
+| `unchecked`                   | List sentences that still need a person’s review.                         |
 
 See the [rule language](docs/design/language.md) for valid output templates, unsupported conditions and examples.
 
@@ -161,22 +165,28 @@ See the [rule language](docs/design/language.md) for valid output templates, uns
 Use `decisions` in `alignment.config.ts` to choose Markdown files by path or glob. You can start with a single existing file. Each rule is identified by the document path and its local ID. A title, number and status line are optional.
 
 ```ts
-import { defineConfig } from "code-align"
+import { defineConfig } from 'code-align';
 
 export default defineConfig({
-  decisions: ["CONTRIBUTING.md", "docs/decisions/**/*.md"],
-  replacement: "whole",
+  decisions: ['CONTRIBUTING.md', 'docs/decisions/**/*.md'],
+  replacement: 'whole',
   vocabulary: {
     package: {
-      "entry point": "packages/{name}/index.ts",
-      guide: "docs/{name}/index.md"
-    }
+      'entry point': 'packages/{name}/index.ts',
+      'guide': 'docs/{name}/index.md',
+    },
   },
   sources: {
     file: true,
-    imports: { include: ["src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"] }
-  }
-})
+    imports: { include: ['src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'] },
+    syntax: { include: ['src/**/*.{ts,tsx,js,jsx}'] },
+    tests: { include: ['src/**/*.{test,spec}.{ts,tsx,js,jsx}'] },
+    suffix: true,
+    configuration: {
+      include: ['**/package.json', '**/tsconfig.json', 'release.json'],
+    },
+  },
+});
 ```
 
 The optional `vocabulary` maps each term to a file pattern. The same `{name}` must match the same path segment. No paths are built into the checker.
@@ -221,6 +231,28 @@ Every active rule still runs across the checkout. Deleting a file can break a re
 
 ## 📖 Usage
 
+### Check calls, types and settings
+
+With the sources above, the local translator can read these sentences from a guide.
+
+```markdown
+Never call `logger.trace()`.
+Tests must not use `any`.
+`release.json` must set `audit` to `true`.
+```
+
+```bash
+npx code-align list
+npx code-align facts calls
+npx code-align facts typeUse
+npx code-align facts config
+npx code-align check --base origin/main
+```
+
+The first check matches a spelled call. The second joins explicit type uses to the test files selected by your globs. The third checks the boolean in a tracked, selected file. To require the file itself, add a separate file requirement. Inferred types, runtime behavior and computed settings need other evidence. Review the [fact definitions](docs/design/sources.md) before enabling a source.
+
+Configuration values can appear in reports, fact listings and Lean exports. Include only files whose contents are safe to share with your reviewers. The configuration reader parses literal data without running the selected files.
+
 ### Translate existing prose with OpenAI
 
 Try `code-align list` first. When the built-in parser leaves decisions for review, you can ask OpenAI to propose additional checks. This step is optional and makes billable requests. Review the selected Markdown paths and run it only in a trusted checkout with `OPENAI_API_KEY` available.
@@ -233,7 +265,9 @@ git diff --cached -- alignment.generated.json
 npx code-align check --base origin/main
 ```
 
-The first run sends eligible decision files to OpenAI. After that it reuses the saved translation whenever the document text is unchanged, including after renames and code-only edits. A change to one paragraph sends the whole selected file. Keep secrets out of decision documents. Review scope, exceptions and uncovered requirements before committing the generated file alongside the decisions.
+The first run sends eligible Markdown to OpenAI. For multi-block text, the Decisions API identifies independent passages. The chosen model translates the passages, and code-align saves each passage’s hash and checks. Later edits reuse unchanged passages where the saved boundaries still match. A first edit to an older, unsplit snapshot can resend the whole file. Renames with identical text, code-only PRs and new fact sources reuse the saved translation with zero API calls.
+
+Keep secrets out of decisions. Review exceptions, shared context and remaining gaps before committing the generated file alongside the decisions. Local extraction can find more rules as the source catalog grows, even when the saved model response stays the same.
 
 The model returns data. Code-align verifies exact quotations, checks the rule syntax, then uses the same rules for the local checker and the [Lean export](#replay-the-checks-in-lean). A model can quote the right sentence and still enforce the wrong rule. See [generation and review](docs/design/generation.md) for examples and privacy limits.
 
@@ -259,11 +293,11 @@ Inspect the evidence with `npx code-align facts imports`. Move the dependency be
 
 Use the vocabulary above. Put one sentence in each of three documents under `docs/decisions/`. The output below shows an example with no tracked package files.
 
-| Document | Decision |
-| --- | --- |
+| Document    | Decision                                                       |
+| ----------- | -------------------------------------------------------------- |
 | `search.md` | A package named search must be allowed to have an entry point. |
-| `guides.md` | Every package with an entry point must have a guide. |
-| `layout.md` | No package may have a guide. |
+| `guides.md` | Every package with an entry point must have a guide.           |
+| `layout.md` | No package may have a guide.                                   |
 
 ```bash
 npx code-align check
@@ -306,26 +340,26 @@ A completed check writes one JSON object to stdout, even when it finds violation
 
 ## 📚 CLI Reference
 
-| Command or flag | Effect |
-| --- | --- |
-| `code-align init` | Ask for a replacement policy and write the settings and example workflow. |
-| `code-align init --force` | Allow existing setup files to be overwritten. |
+| Command or flag                     | Effect                                                                                                                 |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `code-align init`                   | Ask for a replacement policy and write the settings and example workflow.                                              |
+| `code-align init --force`           | Allow existing setup files to be overwritten.                                                                          |
 | `code-align compile [--model <id>]` | Propose checks for new or changed decisions using OpenAI at high reasoning effort. Specify the model on the first run. |
-| `code-align check` | Find contradictions, broken rules, stale quotes and unused exceptions. |
-| `--base <revision>` | Compare decisions with a local commit, branch or tag. |
-| `--format text\|markdown\|json` | Choose the check report format. Text is the default. |
-| `code-align lean [--with-facts]` | Write standalone Lean source to stdout. Include collected evidence with `--with-facts`. |
-| `code-align facts [relation]` | Print all collected facts or filter by one relation. |
-| `code-align list` | Show decisions, rules, possibilities, coverage warnings and manual checks. |
-| `--help` | Show application or command help. |
-| `--version` | Show the installed version at the top level. |
+| `code-align check`                  | Find contradictions, broken rules, stale quotes and unused exceptions.                                                 |
+| `--base <revision>`                 | Compare decisions with a local commit, branch or tag.                                                                  |
+| `--format text\|markdown\|json`     | Choose the check report format. Text is the default.                                                                   |
+| `code-align lean [--with-facts]`    | Write standalone Lean source to stdout. Include collected evidence with `--with-facts`.                                |
+| `code-align facts [relation]`       | Print all collected facts or filter by one relation.                                                                   |
+| `code-align list`                   | Show decisions, rules, possibilities, coverage warnings and manual checks.                                             |
+| `--help`                            | Show application or command help.                                                                                      |
+| `--version`                         | Show the installed version at the top level.                                                                           |
 
-| Exit code | Meaning |
-| --- | --- |
-| `0` | The command completed with no unexcused failures. Read the warnings. |
-| `1` | A check failed, including an invalid replacement or an obsolete exception. |
-| `2` | The check could not finish. Correct the input or execution problem. |
-| Negative | Stricli usage error. Shells may display a wrapped positive value. |
+| Exit code | Meaning                                                                    |
+| --------- | -------------------------------------------------------------------------- |
+| `0`       | The command completed with no unexcused failures. Read the warnings.       |
+| `1`       | A check failed, including an invalid replacement or an obsolete exception. |
+| `2`       | The check could not finish. Correct the input or execution problem.        |
+| Negative  | Stricli usage error. Shells may display a wrapped positive value.          |
 
 A bare `code-align` invocation shows help and returns Stricli’s `UnknownCommand` code.
 

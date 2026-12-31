@@ -180,10 +180,15 @@ const checkEvidence = (
 
     return;
   }
-  const byFact = new Map(facts.map((f) => [encode(f.fact), f]));
+  // Large syntax tables need no sorting or indexing when no live rule reads them.
+  const needed = new Set(
+    checks.flatMap((entry) => [...entry.relations.keys()]),
+  );
+  const usedFacts = facts.filter(({ fact }) => needed.has(fact[0]!));
+  const byFact = new Map(usedFacts.map((f) => [encode(f.fact), f]));
   const actual = evaluate(
     checks.map((e) => e.rule!),
-    facts.map((f) => f.fact),
+    usedFacts.map((f) => f.fact),
     false,
   );
   for (const { index, expected, premises, facts: body } of actual.violations) {

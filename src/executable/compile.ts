@@ -20,10 +20,13 @@ import type { Config } from '#rule/types';
 import type { Generated } from '../document/generated';
 
 interface Input {
+  previous?: Generated;
   id: string;
   source: string;
 }
 interface Output {
+  sent?: number;
+  segments?: Generated['segments'];
   id: string;
   checks: unknown[];
   review: string[];
@@ -123,6 +126,9 @@ const plan = (
   // Replay needs a binding even for a document retired by another decision.
   review(docs, config.replacement === 'whole', null);
   const cached = new Map(previous.map((row) => [row.hash, row]));
+  const byPath = new Map(
+    previous.filter((row) => row.segments).map((row) => [row.path, row]),
+  );
   const pending = new Map<string, Input>();
   const records = active.map((doc): Generated => {
     const { path } = doc;
@@ -139,7 +145,11 @@ const plan = (
         (doc.entries.length === 0 && source.trim().length > 0)) &&
       !pending.has(hash)
     ) {
-      pending.set(hash, { source, id: String(pending.size) });
+      pending.set(hash, {
+        source,
+        id: String(pending.size),
+        ...(byPath.has(path) && { previous: byPath.get(path) }),
+      });
     }
 
     return { path, hash, model, effort: 'high', checks: [], review: [] };
@@ -167,6 +177,7 @@ const merge = ({ records, pending }: Plan, responses: Output[]): void => {
     const output = answers.get(input.id)!;
     record.checks = output.checks;
     record.review = output.review;
+    record.segments = output.segments;
   }
 };
 
@@ -180,6 +191,7 @@ const validate = (
     const doc = replay(record.path, texts.get(record.path)!, {
       vocabulary: config.vocabulary,
       generated: record,
+      catalog: context.builtins,
     });
     for (const entry of doc.entries) {
       for (const [relation, arity] of entry.relations) {
@@ -221,11 +233,15 @@ export async function compile(
   const texts = sources(root, config);
   const batch = plan(texts, previous, { model: selected, config });
   const count = batch.pending.size;
+  let sent = 0;
   if (count) {
-    merge(
-      batch,
-      await generate(selected, [...batch.pending.values()], catalog),
+    const outputs = await generate(
+      selected,
+      [...batch.pending.values()],
+      catalog,
     );
+    merge(batch, outputs);
+    sent = outputs.reduce((sum, doc) => sum + (doc.sent ?? 1), 0);
   }
 
   const next =
@@ -249,6 +265,6 @@ export async function compile(
     ' · active documents ' +
     batch.records.length +
     ' · new model inputs ' +
-    count
+    sent
   );
 }

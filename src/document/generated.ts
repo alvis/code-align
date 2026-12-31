@@ -12,6 +12,9 @@ import {
 
 import { readDocument, readEntries } from './index';
 import { meaning } from './meaning';
+import { obligations } from './obligations';
+import { packageObligations } from './packages';
+import { structural } from './structural';
 
 import type { Config } from '#rule/types';
 
@@ -19,7 +22,16 @@ import type { Decision } from './index';
 
 export const lockPath = 'alignment.generated.json';
 
+export interface Segment {
+  length: number;
+  hash: string;
+  model: string;
+  checks: number;
+  notes: number;
+}
+
 export interface Generated {
+  segments?: Segment[];
   path: string;
   hash: string;
   model: string;
@@ -30,6 +42,7 @@ export interface Generated {
 
 export interface Selection {
   select: (path: string) => boolean;
+  catalog?: Map<string, number>;
   vocabulary?: Config['vocabulary'];
 }
 
@@ -42,6 +55,31 @@ const invalid = (message: string): Problem =>
     line: null,
   });
 
+const isCount = (n: unknown): n is number =>
+  typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+
+const segment = (value: unknown): Segment => {
+  const row = object(value, ['length', 'hash', 'model', 'checks', 'notes']);
+  const hash = string(row.hash);
+  if (
+    !/^[a-f0-9]{64}$/.test(hash) ||
+    !isCount(row.length) ||
+    !isCount(row.checks) ||
+    !isCount(row.notes) ||
+    row.length === 0
+  ) {
+    throw invalid('Invalid segment metadata');
+  }
+
+  return {
+    length: row.length,
+    hash,
+    model: string(row.model),
+    checks: row.checks,
+    notes: row.notes,
+  };
+};
+
 const record = (value: unknown): Generated => {
   const row = object(value, [
     'path',
@@ -50,6 +88,7 @@ const record = (value: unknown): Generated => {
     'effort',
     'checks',
     'review',
+    'segments',
   ]);
   const path = pathName(row.path);
   const hash = string(row.hash);
@@ -76,6 +115,7 @@ const record = (value: unknown): Generated => {
     effort: row.effort,
     checks,
     review: list(row.review, true).map(string),
+    ...('segments' in row && { segments: list(row.segments).map(segment) }),
   };
 };
 
@@ -101,6 +141,35 @@ export function parseLock(raw: string): { version: 1; documents: Generated[] } {
   }
 }
 
+const verifySegments = (text: string, generated: Generated): void => {
+  if (!generated.segments) {
+    return;
+  }
+  let offset = 0;
+  let count = 0;
+  let notes = 0;
+  for (const part of generated.segments) {
+    const passage = text.slice(offset, offset + part.length);
+    const entries = generated.checks.slice(count, count + part.checks);
+    if (
+      sourceHash(passage) !== part.hash ||
+      entries.some((check) => !passage.includes(string(object(check).states)))
+    ) {
+      throw invalid('Invalid segment or quotation in ' + generated.path);
+    }
+    count += part.checks;
+    offset += part.length;
+    notes += part.notes;
+  }
+  if (
+    offset !== text.length ||
+    count !== generated.checks.length ||
+    notes !== generated.review.length
+  ) {
+    throw invalid('Incomplete segment coverage in ' + generated.path);
+  }
+};
+
 // Anchor generated spans to the unmodified source, including normative headings.
 const locate = (text: string, states: string, path: string): number[] => {
   const lines: number[] = [];
@@ -122,12 +191,53 @@ const locate = (text: string, states: string, path: string): number[] => {
   return lines;
 };
 
+// Source-aware local rules can be discovered even on a cached document.
+// Preserve the original manual-review text for every partial translation.
+const localDecision = (
+  path: string,
+  text: string,
+  options: Omit<Selection, 'select'>,
+): Decision => {
+  const doc = readDocument(path, text, options.vocabulary);
+  const { catalog } = options;
+  if (
+    doc.explicit ||
+    !doc.active ||
+    !catalog ||
+    (!catalog.has('calls') && !catalog.has('configFile'))
+  ) {
+    return doc;
+  }
+  const rules = [
+    ...obligations(text, catalog),
+    ...structural(text, catalog),
+    ...packageObligations(text, catalog),
+  ];
+  const idLength = 16;
+  const checks = rules.map(({ states, ...fields }) => ({
+    id: 'syntax-' + sourceHash(JSON.stringify(fields)).slice(0, idLength),
+    states,
+    ...fields,
+  }));
+  const extra = readEntries(path, {
+    checks,
+    unchecked: [],
+    line: 0,
+    locate: (key) => locate(text, checks[Number(key[1])]!.states, path)[0]!,
+    lines: (quote) => locate(text, quote, path),
+  });
+  doc.entries.push(...extra);
+
+  return doc;
+};
+
 /**
  * Restore checks for an active decision while preserving native checks and review text.
  * @param path Repository-relative document path
  * @param text Original document contents
  * @param options Rules and path templates for this revision
  * @param options.vocabulary Repository path templates
+ * @param options.catalog Available built-in facts
  * @param options.generated Cached record for this document, if present
  * @returns Checks and source locations from the original document
  */
@@ -137,10 +247,11 @@ export function replay(
   options: {
     vocabulary?: Config['vocabulary'];
     generated: Generated | undefined;
+    catalog?: Map<string, number>;
   },
 ): Decision {
-  const { vocabulary, generated } = options;
-  const doc = readDocument(path, text, vocabulary);
+  const { generated } = options;
+  const doc = localDecision(path, text, options);
   if (!doc.active) {
     if (generated) {
       throw invalid('Inactive decision still in generated checks: ' + path);
@@ -151,6 +262,7 @@ export function replay(
   if (generated?.path !== path || generated.hash !== sourceHash(text)) {
     throw invalid('Missing or stale generated checks for ' + path);
   }
+  verifySegments(text, generated);
   const { checks } = generated;
   if (doc.explicit && checks.length > 0) {
     throw invalid('Generated rules cannot override explicit checks in ' + path);
@@ -199,19 +311,19 @@ export function readDecisions(
   read: (path: string) => string,
   options: Selection & { raw: string | undefined },
 ): Decision[] {
-  const { select, vocabulary, raw } = options;
+  const { select, raw } = options;
   const paths = [...new Set(files)]
     .filter((path) => path !== lockPath && select(path))
     .sort();
   if (raw === undefined) {
-    return paths.map((path) => readDocument(path, read(path), vocabulary));
+    return paths.map((path) => localDecision(path, read(path), options));
   }
   const byPath = new Map(parseLock(raw).documents.map((d) => [d.path, d]));
   const docs = paths.map((path) => {
     const cached = byPath.get(path);
     byPath.delete(path);
 
-    return replay(path, read(path), { vocabulary, generated: cached });
+    return replay(path, read(path), { ...options, generated: cached });
   });
   if (byPath.size > 0) {
     throw invalid(

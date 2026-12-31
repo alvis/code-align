@@ -158,9 +158,9 @@ it('retries only omitted decisions once and restores the original order', async 
   const rows = await generate('gpt-example', group, catalog);
   expect(rows.map((row) => row.id)).toEqual(['0', '1', '2']);
   expect(fetch).toHaveBeenCalledTimes(2);
-  expect(JSON.parse(fetch.mock.calls[1]![1].body).input).toEqual(
-    JSON.stringify([group[1]]),
-  );
+  expect(JSON.parse(JSON.parse(fetch.mock.calls[1]![1].body).input)).toEqual([
+    group[1],
+  ]);
   for (const retry of [answer('1'), answer('2', '1')]) {
     fetch.mockResolvedValueOnce(answer('0')).mockResolvedValueOnce(retry);
     await expect(generate('gpt-example', group, catalog)).rejects.toThrow(

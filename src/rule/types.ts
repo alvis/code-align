@@ -105,6 +105,10 @@ export interface Config {
   replacement: 'partial' | 'whole';
   sources: {
     file?: true;
+    suffix?: true;
+    tests?: { include: string[] };
+    syntax?: { include: string[] };
+    configuration?: { include: string[] };
     depends?: true;
     imports?: { include: string[] };
     command?: { argv: string[]; relations: Record<string, number> };

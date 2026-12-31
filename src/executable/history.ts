@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 
 import { lockPath, readDecisions } from '../document/generated';
 import { review } from '../document/revisions';
+import { relationsFor } from '../fact/catalog';
 import { git } from '../fact/files';
 import { collect } from '../fact/index';
 import { Problem } from '../rule/index';
@@ -131,6 +132,19 @@ async function baseFacts(
   }
 }
 
+const selectGroups = (
+  selected: Config['sources'],
+  relations: Set<string>,
+): Config['sources'] => {
+  return Object.fromEntries(
+    Object.entries(selected).filter(
+      ([key]) =>
+        key !== 'command' &&
+        relationsFor(key).some((name) => relations.has(name)),
+    ),
+  );
+};
+
 /**
  * Compare grounded findings independently of line shifts.
  * @param f Finding to compare
@@ -184,9 +198,7 @@ export const classify = async (
       })
       .flatMap((entry) => [...entry.relations.keys()]),
   );
-  const sources = Object.fromEntries(
-    Object.entries(config.sources).filter(([key]) => relations.has(key)),
-  );
+  const sources = selectGroups(config.sources, relations);
   const baseline =
     Object.keys(sources).length > 0
       ? await baseFacts(root, diff.base, sources)

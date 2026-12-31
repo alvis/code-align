@@ -72,3 +72,99 @@ describe('two evaluation modes', () => {
     expect(hits.filter((h) => h.index === 1)).toHaveLength(5);
   });
 });
+
+describe('indexed joins', () => {
+  it('keeps rule order, original premise order and the first explanation after filtering', () => {
+    const rules = [
+      rule(
+        ['item({f:**}, active)', 'priority({label}, {f:**})'],
+        'selected(yes)',
+      ),
+      rule('selected(yes)'),
+    ];
+    const a = ['item', 'a/1', 'active'];
+    const z = ['item', 'z/1', 'active'];
+    const first = ['priority', 'a', 'z/1'];
+    const last = ['priority', 'z', 'a/1'];
+    const seeds = [
+      a,
+      last,
+      z,
+      first,
+      ['priority', 'm', 'missing'],
+      ['item', 'other', 'inactive'],
+      ['item', 'z/1', 'inactive'],
+      ['unrelated', 'fact'],
+    ];
+    const checked = evaluate(rules, seeds, true);
+    expect(checked.world).toEqual([...seeds, ['selected', 'yes']]);
+    expect(checked.hits.map((hit) => hit.facts)).toEqual([
+      [z, first],
+      [a, last],
+      [['selected', 'yes']],
+    ]);
+    expect([...checked.causes.values()].map((hit) => hit.premises)).toEqual([
+      [[z], [first]],
+    ]);
+  });
+
+  it('uses complete file names for large syntax joins without crossing file boundaries', () => {
+    const count = 2048;
+    const rows = Array.from({ length: count }, (_, i) => {
+      const file = 'packages/' + i + '/view.spec.ts';
+
+      return [
+        ['suffix', file, 'spec.ts'],
+        ['suffix', file, 'ts'],
+        ['typeUse', file, i === 0 ? 'any' : 'unknown'],
+        ['typeUse', file, 'string'],
+        ['moduleSpecifier', file, 'runner'],
+        ['moduleSpecifier', file, 'library'],
+        ['callIn', file, 'test', i === 1 ? 'reset' : 'load'],
+        ['callIn', file, 'setup', 'reset'],
+      ];
+    }).flat();
+    const rules = [
+      rule(['suffix({f:**}, spec.ts)', 'typeUse({f:**}, any)']),
+      rule(['moduleSpecifier({f:**}, runner)', 'callIn({f:**}, test, reset)']),
+      rule(['typeUse({f:**}, any)', 'callIn({f:**}, test, reset)']),
+    ];
+    expect(
+      evaluate(rules, rows.toReversed(), false).hits.map((h) => h.facts),
+    ).toEqual([
+      [
+        ['suffix', 'packages/0/view.spec.ts', 'spec.ts'],
+        ['typeUse', 'packages/0/view.spec.ts', 'any'],
+      ],
+      [
+        ['moduleSpecifier', 'packages/1/view.spec.ts', 'runner'],
+        ['callIn', 'packages/1/view.spec.ts', 'test', 'reset'],
+      ],
+    ]);
+  });
+
+  it('handles empty keys, literal slashes and exact paths assembled from bound segments', () => {
+    const rules = [
+      rule(['label({x})', 'path(lib/{x}/entry.ts)']),
+      rule(['name({f:**})', 'path({f:**})']),
+      rule('path("lib/a/entry.ts")'),
+      rule('path(**)'),
+    ];
+    const facts = [
+      ['path', 'lib/a/entry.ts'],
+      ['path', ''],
+      ['path', 'lib/b/entry.ts'],
+      ['label', 'a'],
+      ['name', ''],
+      ['name', 'lib/c/entry.ts'],
+    ];
+    expect(evaluate(rules, facts, false).hits.map((h) => h.facts)).toEqual([
+      [facts[3], facts[0]],
+      [facts[4], facts[1]],
+      [facts[0]],
+      [facts[1]],
+      [facts[0]],
+      [facts[2]],
+    ]);
+  });
+});

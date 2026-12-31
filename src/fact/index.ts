@@ -9,6 +9,55 @@ import type { Config, At, Evidence } from '#rule/types';
 
 import type { Add } from './files';
 
+const suffixes = (paths: string[], add: Add): void => {
+  for (const path of paths) {
+    const name = path.split('/').at(-1)!;
+    for (const dot of name.matchAll(/\.(?=.)/gu)) {
+      add(['suffix', path, name.slice(dot.index + 1)], path);
+    }
+  }
+};
+
+const collectStructure = async (
+  root: string,
+  sources: Config['sources'],
+  { paths, add }: { paths: string[]; add: Add },
+): Promise<void> => {
+  if (sources.suffix) {
+    suffixes(paths, add);
+  }
+  if (sources.tests) {
+    const tests = paths.filter(filter(sources.tests.include));
+    for (const path of tests) {
+      add(['testFile', path], path);
+    }
+  }
+  if (sources.syntax) {
+    const { collectSyntax } = await import('./syntax');
+    const selected = paths.filter(filter(sources.syntax.include));
+    await collectSyntax(root, selected, add);
+    for (const path of selected) {
+      add(
+        [
+          'sourceLanguage',
+          path,
+          /\.[cm]?tsx?$/iu.test(path) ? 'typescript' : 'javascript',
+        ],
+        path,
+      );
+    }
+  }
+  if (!sources.configuration) {
+    return;
+  }
+  const { collectConfiguration } = await import('./configuration');
+  const selected = paths.filter(filter(sources.configuration.include));
+  await collectConfiguration(root, selected, add);
+  for (const path of selected) {
+    add(['configFile', path], path);
+  }
+};
+
 /**
  * Read enabled sources and merge duplicate tuples.
  * @param root Absolute Git working directory
@@ -38,6 +87,7 @@ export async function collect(
   };
   const ignore = (): undefined => undefined;
   const paths = tracked(root, sources.file ? add : ignore);
+  await collectStructure(root, sources, { paths, add });
   const inventory =
     sources.depends || sources.imports
       ? packages(root, !!sources.depends, sources.depends ? add : ignore)
@@ -65,7 +115,7 @@ export async function collect(
   }
   const sort = (a: unknown, b: unknown): number =>
     JSON.stringify(a) < JSON.stringify(b) ? -1 : 1;
-  const facts = [...map.values()].sort(sort);
+  const facts = [...map.keys()].sort().map((id) => map.get(id)!);
   for (const item of facts) {
     item.locations.sort(sort);
   }

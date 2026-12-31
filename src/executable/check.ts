@@ -90,6 +90,14 @@ const scope = (docs: Decision[], diff: Comparison): Changes => {
 
   return changes;
 };
+const readKnown = (root: string): ReturnType<typeof exceptions> => {
+  const knownPath = 'alignment.known.yaml';
+
+  return existsSync(resolve(root, knownPath))
+    ? exceptions(read(root, knownPath))
+    : [];
+};
+
 /**
  * Collect repository evidence and evaluate the selected command.
  * @param root Absolute Git working directory
@@ -100,9 +108,10 @@ export async function inspect(
   root: string,
   options: Options,
 ): Promise<{ report: Report; facts: Evidence[]; entries: Entry[] }> {
-  const { config, catalog } = settings(root);
+  const { config, catalog, builtins } = settings(root);
   const selection = {
     select: filter(config.decisions),
+    catalog: builtins,
     vocabulary: config.vocabulary,
   };
   const diff = options.base ? comparison(root, options.base, selection) : null;
@@ -123,14 +132,10 @@ export async function inspect(
       'Unknown relation ' + options.relation,
     );
   }
-  const knownPath = 'alignment.known.yaml';
-  const known = existsSync(resolve(root, knownPath))
-    ? exceptions(read(root, knownPath))
-    : [];
   const evidence =
     options.command === 'list' ? null : await collect(root, config.sources);
   const result = assess(docs, decisions, {
-    known,
+    known: readKnown(root),
     catalog,
     facts: options.command === 'check' ? evidence!.facts : null,
   });

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { list, object, Problem, string } from '../rule/index';
 
+import { passages } from './passages';
 import { requestBody } from './prompt';
 
 import type { Generate } from './compile';
@@ -60,7 +61,7 @@ const maxItems = 12;
 const timeout = 360_000;
 
 /**
- * Group changed decisions without splitting a source document.
+ * Group fresh passages without splitting a semantic unit.
  * @param inputs Source text and opaque identifiers
  * @returns Request groups in source order
  */
@@ -135,9 +136,10 @@ export const generate: Generate = async (model, inputs, catalog) => {
       'Set OPENAI_API_KEY for code-align compile.',
     );
   }
-  const results: Outputs = [];
   try {
-    for (const group of batches(inputs)) {
+    const { fresh, combine } = await passages(key, model, inputs);
+    const results: Outputs = [];
+    for (const group of batches(fresh)) {
       const ask = async (items: Inputs): Promise<Outputs> =>
         send(key, JSON.stringify(requestBody(model, items, catalog)));
       const rows = await ask(group);
@@ -166,6 +168,8 @@ export const generate: Generate = async (model, inputs, catalog) => {
       }
       results.push(...group.map(({ id }) => found.get(id)!));
     }
+
+    return combine(results);
   } catch (error) {
     if (error instanceof Problem) {
       throw error;
@@ -175,6 +179,4 @@ export const generate: Generate = async (model, inputs, catalog) => {
       'OpenAI request failed or returned an incomplete or invalid translation. The existing snapshot is unchanged.',
     );
   }
-
-  return results;
 };

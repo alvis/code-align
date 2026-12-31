@@ -5,6 +5,10 @@ interface Row {
   tuple: Fact;
   evidence: Fact[];
 }
+interface Table {
+  rows: Row[];
+  columns: Map<number, Map<string, Row[]>>;
+}
 export interface Hit {
   index: number;
   facts: Fact[];
@@ -12,7 +16,6 @@ export interface Hit {
   expected: Fact | null;
 }
 const key = (f: Fact): string => JSON.stringify(f);
-const compare = (a: Fact, b: Fact): number => (key(a) < key(b) ? -1 : 1);
 
 /**
  * Bind a fresh capture or require equality with its existing value.
@@ -39,6 +42,9 @@ function bind(env: Names, name: string, value: string): Names[] {
 function match(parts: string[], value: string, env: Names): Names[] {
   if (parts.length === 1) {
     const p = parts[0]!;
+    if (p === '**') {
+      return [env];
+    }
     if (p.startsWith('@')) {
       return bind(env, p, value);
     }
@@ -130,12 +136,70 @@ function reach(rel: string, edges: Row[]): Row[] {
   return paths;
 }
 
-const joinRows = (rule: Rule, index: number, inputs: Row[][]): Hit[] => {
+// Build columns only for equality lookups requested in this snapshot. Each
+// bucket is a subsequence of the original rows, including reachability rows.
+const lookup = (table: Table, column: number, value: string): Row[] => {
+  let buckets = table.columns.get(column);
+  if (!buckets) {
+    buckets = new Map<string, Row[]>();
+    for (const row of table.rows) {
+      const part = row.tuple[column]!;
+      const group = buckets.get(part);
+      if (group) {
+        group.push(row);
+      } else {
+        buckets.set(part, [row]);
+      }
+    }
+    table.columns.set(column, buckets);
+  }
+
+  return buckets.get(value) ?? [];
+};
+
+// An unbound capture or globstar has no exact value. An empty string is
+// still a usable key, as is a whole-file binding with embedded slashes.
+const exact = (parts: string[], names: Names): string | undefined => {
+  let result = '';
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]!;
+    const value = part.startsWith('=') ? part.slice(1) : names[part];
+    if (value === undefined) {
+      return undefined;
+    }
+    result += i === 0 ? value : '/' + value;
+  }
+
+  return result;
+};
+
+const candidates = (table: Table, atom: Atom, names: Names): Row[] => {
+  let rows = table.rows;
+  for (const [i, parts] of atom.args.entries()) {
+    if (rows.length <= 1) {
+      break;
+    }
+    const value = exact(parts, names);
+    if (value === undefined) {
+      continue;
+    }
+    const matches = lookup(table, i + 1, value);
+    if (matches.length < rows.length) {
+      rows = matches;
+    }
+  }
+
+  return rows;
+};
+
+const joinRows = (rule: Rule, index: number, inputs: Table[]): Hit[] => {
   const hits: Hit[] = [];
   const found = new Set<string>();
+  // Keep the original join order, even when the first literal is selective.
+  // The first derivation of a fact supplies its explanation.
   const ordered = inputs
     .map((_, i) => i)
-    .sort((a, b) => inputs[a]!.length - inputs[b]!.length);
+    .sort((a, b) => inputs[a]!.rows.length - inputs[b]!.rows.length);
   const selected: Row[] = [];
   function join(depth: number, names: Names): void {
     if (depth === ordered.length) {
@@ -165,9 +229,10 @@ const joinRows = (rule: Rule, index: number, inputs: Row[][]): Hit[] => {
       return;
     }
     const pos = ordered[depth]!;
-    for (const row of inputs[pos]!) {
+    const atom = rule.body[pos]!;
+    for (const row of candidates(inputs[pos]!, atom, names)) {
       let envs = [names];
-      for (const [k, parts] of rule.body[pos]!.args.entries()) {
+      for (const [k, parts] of atom.args.entries()) {
         envs = envs.flatMap((env) => match(parts, row.tuple[k + 1]!, env));
         if (envs.length === 0) {
           break;
@@ -183,6 +248,29 @@ const joinRows = (rule: Rule, index: number, inputs: Row[][]): Hit[] => {
 
   return hits;
 };
+
+// The world already stores the canonical JSON used for sorting. Rules can
+// use a small subset of a repository's facts, especially its syntax facts.
+const relevant = (rules: Rule[], world: Map<string, Fact>): string[] => {
+  const wanted = new Set<string>();
+  for (const rule of rules) {
+    for (const { rel } of rule.body) {
+      wanted.add(rel);
+      if (rel.endsWith('+')) {
+        wanted.add(rel.slice(0, -1));
+      }
+    }
+  }
+  const ids: string[] = [];
+  for (const [id, fact] of world) {
+    if (wanted.has(fact[0]!)) {
+      ids.push(id);
+    }
+  }
+
+  return ids.sort();
+};
+
 /**
  * Evaluate every rule against a single snapshot.
  * @param rules Validated rules in document order
@@ -193,29 +281,32 @@ function scan(
   rules: Rule[],
   world: Map<string, Fact>,
 ): { hits: Hit[]; paths: Fact[] } {
-  const tables = new Map<string, Row[]>();
-  for (const tuple of [...world.values()].sort(compare)) {
+  const tables = new Map<string, Table>();
+  for (const id of relevant(rules, world)) {
+    const tuple = world.get(id)!;
     const name = tuple[0]!;
     if (!tables.has(name)) {
-      tables.set(name, []);
+      tables.set(name, { rows: [], columns: new Map() });
     }
-    tables.get(name)!.push({ tuple, evidence: [tuple] });
+    tables.get(name)!.rows.push({ tuple, evidence: [tuple] });
   }
   const paths: Fact[] = [];
   const hits: Hit[] = [];
   for (const [index, rule] of rules.entries()) {
     const inputs = rule.body.map(({ rel }) => {
       if (rel.endsWith('+') && !tables.has(rel)) {
-        const rows = reach(rel, tables.get(rel.slice(0, -1)) ?? []);
-        tables.set(rel, rows);
+        const rows = reach(rel, tables.get(rel.slice(0, -1))?.rows ?? []);
+        tables.set(rel, { rows, columns: new Map() });
         for (const row of rows) {
           paths.push(row.tuple);
         }
       }
 
-      return tables.get(rel) ?? [];
+      return tables.get(rel) ?? { rows: [], columns: new Map() };
     });
-    hits.push(...joinRows(rule, index, inputs));
+    for (const hit of joinRows(rule, index, inputs)) {
+      hits.push(hit);
+    }
   }
 
   return { hits, paths };
@@ -239,7 +330,10 @@ export function evaluate(
   violations: Hit[];
   causes: Map<string, Hit>;
 } {
-  const world = new Map(initial.map((f) => [key(f), f]));
+  const world = new Map<string, Fact>();
+  for (const fact of initial) {
+    world.set(key(fact), fact);
+  }
   const causes = new Map<string, Hit>();
   for (;;) {
     const before = world.size;

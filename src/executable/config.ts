@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
+import { groups } from '../fact/catalog';
 import { git } from '../fact/files';
 import { list, object, pathName, Problem, string } from '../rule/index';
 
@@ -36,6 +37,7 @@ const register = (raw: unknown, catalog: Map<string, number>): void => {
     if (
       !/^[A-Za-z_]\w*$/.test(key) ||
       ['depends', 'imports', 'file'].includes(key) ||
+      catalog.has(key) ||
       typeof arity !== 'number' ||
       !Number.isSafeInteger(arity) ||
       arity < 1
@@ -66,6 +68,22 @@ const vocabulary = (raw: unknown): void => {
     }
   }
 };
+const registerGroups = (
+  sources: Record<string, unknown>,
+  catalog: Map<string, number>,
+): void => {
+  for (const [group, relations] of Object.entries(groups)) {
+    if (!Object.hasOwn(sources, group)) {
+      continue;
+    }
+
+    patterns(object(sources[group], ['include']).include);
+    for (const [name, arity] of Object.entries(relations)) {
+      catalog.set(name, arity);
+    }
+  }
+};
+
 /**
  * Validate the settings and register each supplied relation.
  * @param raw Unvalidated repository settings
@@ -74,6 +92,7 @@ const vocabulary = (raw: unknown): void => {
 export function validate(raw: unknown): {
   config: Config;
   catalog: Map<string, number>;
+  builtins: Map<string, number>;
 } {
   const config = object(raw, [
     'decisions',
@@ -92,10 +111,14 @@ export function validate(raw: unknown): {
     'depends',
     'file',
     'imports',
+    'suffix',
+    'tests',
+    'syntax',
+    'configuration',
     'command',
   ]);
   const catalog = new Map<string, number>();
-  for (const key of ['file', 'depends']) {
+  for (const key of ['file', 'depends', 'suffix']) {
     if (!Object.hasOwn(sources, key)) {
       continue;
     }
@@ -105,15 +128,13 @@ export function validate(raw: unknown): {
     }
     catalog.set(key, key === 'file' ? 1 : 2);
   }
-  if ('imports' in sources) {
-    patterns(object(sources.imports, ['include']).include);
-    catalog.set('imports', 2);
-  }
+  registerGroups(sources, catalog);
+  const builtins = new Map(catalog);
   if ('command' in sources) {
     register(sources.command, catalog);
   }
 
-  return { config: raw as Config, catalog };
+  return { config: raw as Config, catalog, builtins };
 }
 
 /**
@@ -223,7 +244,7 @@ export default defineConfig({
   replacement: '${choice}',
   sources: {
     file: true,
-${hasManifest ? '    depends: true,\n' : ''}${hasCode ? "    imports: { include: ['**/*.{ts,tsx,js,jsx,mts,mjs,cts,cjs}', '!alignment.config.ts'] },\n" : ''}  },
+${hasManifest ? "    depends: true,\n    configuration: { include: ['**/package.json', '**/tsconfig.json'] },\n" : ''}${hasCode ? "    suffix: true,\n    tests: { include: ['**/*.{test,spec}.{js,jsx,ts,tsx}'] },\n    syntax: { include: ['**/*.{ts,tsx,js,jsx,mts,mjs,cts,cjs}', '!alignment.config.ts'] },\n    imports: { include: ['**/*.{ts,tsx,js,jsx,mts,mjs,cts,cjs}', '!alignment.config.ts'] },\n" : ''}  },
 })
 `,
     ],
