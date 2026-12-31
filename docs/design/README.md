@@ -1,6 +1,6 @@
 # How code-align works
 
-A pass means that the active, unexcused structural checks held for the observations supplied, and that the remaining rules admit a world containing all required possibilities together. A pass says nothing about unrecorded sentences, translations that change their meaning or facts a source missed. A passing report can include known problems, computed imports and an unchecked revision history. Reports must make those limits visible.
+A pass means that at least one rule was enforceable, that the active, unexcused structural checks held for the observations supplied, and that the remaining rules admit a world containing all required possibilities together. A pass says nothing about unrecorded sentences, translations that change their meaning or facts a source missed. A passing report can include known problems, computed imports and an unchecked revision history. Reports must make those limits visible.
 
 ## Decisions
 
@@ -27,7 +27,8 @@ See the [runtime dependencies](dependencies.md), [JSON contract](json.md), [conf
 | Invocation | Behaviour |
 | --- | --- |
 | `code-align init [--force]` | Ask for `whole` or `partial` without a default. Allow a piped answer. On EOF without a valid choice fail before writing. Preflight both `alignment.config.ts` and `.github/workflows/code-align.yaml`, refuse collisions without force. Emit a fork-safe local check with a checked-out base. |
-| `code-align check [--base <revision>] [--format text\|markdown\|json]` | Default to text. Discover decisions, validate and compare them, collect evidence, evaluate both questions and reconcile known entries. Print all completed findings with evidence. |
+| `code-align check [--base <revision>] [--format text\|markdown\|json]` | Default to text. Discover decisions, validate and compare them, collect evidence, evaluate both questions and reconcile known entries. Print all completed findings with evidence. Return 1 with `no-rules` if the active set contains no enforceable rule. |
+| `code-align lean [--with-facts]` | Export the active rules, seeds and optional observations as a standalone Lean 4.37.1 program. Refuse an empty rule set or invalid decision metadata. A successful export says nothing about whether the checks pass. |
 | `code-align list` | Show each document, status, rules, seeds, coverage warnings, suspensions and manual sentences. Evaluate the decision closure without extracting checkout facts. |
 | `code-align facts [relation]` | Show sorted observed tuples and locations, unseen imports and current suspensions. Apply the filter only to displayed tuples. |
 
