@@ -53,16 +53,20 @@ const metadata = (
   const paragraphs: Array<{ value: string; line: number }> = [];
   const statuses: string[] = [];
   let partial = false;
-  function walk(node: Markdown): void {
+  function walk(node: Markdown, listDepth: number): void {
     if (node.type !== 'paragraph') {
       for (const sub of node.children ?? []) {
-        walk(sub);
+        walk(sub, node.type === 'list' ? listDepth + 1 : listDepth);
       }
 
       return;
     }
     const value = prose(text, node);
-    const metadata = value.replaceAll('`', '').replace(/^[^\p{L}\d]+/u, '');
+    // A nested list item beginning with a code span describes a field in prose.
+    const metadata =
+      listDepth > 1 && value.startsWith('`')
+        ? ''
+        : value.replaceAll('`', '').replace(/^[^\p{L}\d]+/u, '');
     const status = /^status\s*:\s*(.+)/i.exec(metadata)?.[1];
     if (status) {
       statuses.push(status);
@@ -80,7 +84,7 @@ const metadata = (
       });
     }
   }
-  nodes.forEach(walk);
+  nodes.forEach((node) => walk(node, 0));
 
   return { paragraphs, statuses, partial };
 };

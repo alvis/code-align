@@ -59,6 +59,30 @@ describe('plain documents and recorded decisions', () => {
       ).partial,
     ).toBe(true);
   });
+  it('keeps nested field descriptions as quotable prose without changing decision status', () => {
+    const states = '`status`: `Draft` marks a new ticket.';
+    const fields =
+      '- Ticket fields\n  - ' +
+      states +
+      '\n  - `amends`: optional ticket link.';
+    const record = doc(
+      'guide.md',
+      [{ ...first, states }],
+      [],
+      '- **Status:** Accepted\n\n' + fields,
+    );
+    expect(record).toMatchObject({
+      active: true,
+      status: 'Accepted',
+      partial: false,
+    });
+    expect(record.entries[0]?.quoteLines).toEqual([4]);
+    expect(doc('guide.md', [], [], fields).status).toBeNull();
+    expect(doc('guide.md', [], [], '- `Status`: `Draft`').active).toBe(false);
+    expect(
+      doc('guide.md', [], [], '- Metadata\n  - **Status:** Draft').active,
+    ).toBe(false);
+  });
   it('refuses malformed documents and misleading duplicates', () => {
     for (const s of [
       'Status: Huh',
