@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 
-import { readDocument } from '../document/index';
+import { lockPath, readDecisions } from '../document/generated';
 import { review } from '../document/revisions';
 import { git } from '../fact/files';
 import { collect } from '../fact/index';
@@ -12,9 +12,12 @@ import { assess } from './evaluate';
 
 import type { Evidence, Finding, Report, Config } from '#rule/types';
 
-type Decision = ReturnType<typeof readDocument>;
+import type { Selection } from '../document/generated';
+import type { Decision } from '../document/index';
+
 export interface Comparison {
   base: string;
+  locked: boolean;
   paths: string[];
   renames: Map<string, string>;
   docs: Decision[];
@@ -24,19 +27,13 @@ export interface Comparison {
  * @param root Absolute Git working directory
  * @param revision Local Git revision supplied by the caller
  * @param options Decision selectors and vocabulary used for both revisions
- * @param options.select Predicate matching a decision path
- * @param options.vocabulary Current path templates applied on both sides
  * @returns Commit, changed paths, renames and previous documents
  */
 export function comparison(
   root: string,
   revision: string,
-  options: {
-    select: (path: string) => boolean;
-    vocabulary?: Config['vocabulary'];
-  },
+  options: Selection,
 ): Comparison {
-  const { select, vocabulary } = options;
   try {
     const base = git(
       root,
@@ -70,16 +67,19 @@ export function comparison(
     }
     const files = git(root, 'ls-tree', '-r', '-z', '--name-only', base)
       .split('\0')
-      .filter(Boolean)
-      .filter(select);
+      .filter(Boolean);
+    const read = (path: string): string => git(root, 'show', base + ':' + path);
+    const locked = files.includes(lockPath);
 
     return {
       base,
+      locked,
       paths: [...paths].sort(),
       renames,
-      docs: files.map((path) =>
-        readDocument(path, git(root, 'show', base + ':' + path), vocabulary),
-      ),
+      docs: readDecisions(files, read, {
+        ...options,
+        raw: locked ? read(lockPath) : undefined,
+      }),
     };
   } catch (error) {
     if (error instanceof Problem) {

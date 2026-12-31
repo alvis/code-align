@@ -38,6 +38,7 @@ export interface Decision {
   number: string | null;
   active: boolean;
   partial: boolean;
+  explicit?: boolean;
   entries: Entry[];
   unchecked: string[];
   stale: string[];
@@ -178,7 +179,7 @@ const blockSource = (
 
   return { line, source };
 };
-const readEntries = (path: string, source: CheckSource): Entry[] => {
+export const readEntries = (path: string, source: CheckSource): Entry[] => {
   const { line, checks, locate, lines } = source;
   const seen = new Set<string>();
   const entries = list(checks, true).map((item, i) => {
@@ -287,6 +288,7 @@ export function readDocument(
       path,
       ...state,
       partial,
+      explicit: 'checks' in yaml,
       entries,
       unchecked: [...new Set([...source.unchecked, ...manual])],
       stale,

@@ -47,6 +47,7 @@ export function collectCommand(
   try {
     const output = execFileSync(command.argv[0]!, command.argv.slice(1), {
       cwd: root,
+      env: { ...process.env, OPENAI_API_KEY: undefined },
       stdio: 'pipe',
       maxBuffer: maxOutput,
     });

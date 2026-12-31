@@ -31,7 +31,12 @@ export function git(root: string, ...args: string[]): string {
     cwd: root,
     stdio: 'pipe',
     maxBuffer: maxOutput,
-    env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' },
+    env: {
+      ...process.env,
+      OPENAI_API_KEY: undefined,
+      GIT_NO_LAZY_FETCH: '1',
+      GIT_TERMINAL_PROMPT: '0',
+    },
   });
 
   return new TextDecoder('utf-8', { fatal: true }).decode(bytes);

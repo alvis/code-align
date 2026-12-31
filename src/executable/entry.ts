@@ -138,6 +138,32 @@ const facts = buildCommand({
   docs: { brief: 'Inspect collected facts' },
 });
 
+interface CompileFlags {
+  model?: string;
+}
+
+const compileCommand = buildCommand({
+  func: settle<CompileFlags, []>(async function ({ model }) {
+    const { compile } = await import('./compile');
+    const { generate } = await import('./openai');
+    this.result(await compile(process.cwd(), model, generate), 0);
+  }),
+  parameters: {
+    flags: {
+      model: {
+        kind: 'parsed',
+        parse: String,
+        optional: true,
+        placeholder: 'model',
+        brief: 'OpenAI model for new and edited decisions',
+      },
+    },
+  },
+  docs: {
+    brief: 'Send changed Markdown decisions to OpenAI and cache the checks',
+  },
+});
+
 interface LeanFlags {
   withFacts?: boolean;
 }
@@ -159,7 +185,7 @@ const lean = buildCommand({
 
 const app = buildApplication(
   buildRouteMap({
-    routes: { init, check, facts, list, lean },
+    routes: { init, compile: compileCommand, check, facts, list, lean },
     docs: { brief: 'Check code against decisions written in Markdown' },
   }),
   {

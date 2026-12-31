@@ -130,3 +130,65 @@ it('exports decisions and optionally includes observed facts without running Lea
     code: 'outdated-quote',
   });
 }, 15_000);
+
+it('calls the model only for new decision text and replays approved data offline', async () => {
+  const { out, write, run } = shell();
+  const source = 'Keep internal modules isolated.';
+  write(
+    'alignment.config.ts',
+    'if(process.env.OPENAI_API_KEY)throw new Error("key inherited"); export default { decisions:["*.md"], replacement:"whole",sources:{file:true} }',
+  );
+  write('guide.md', source);
+  const request = vi.fn().mockResolvedValue(
+    Response.json({
+      status: 'completed',
+      output: [
+        {
+          type: 'message',
+          content: [
+            {
+              type: 'output_text',
+              text: JSON.stringify({
+                decisions: [
+                  {
+                    id: '0',
+                    review: '',
+                    checks: [
+                      {
+                        quote: source,
+                        when: ['file(output/**)'],
+                        then: 'never',
+                        unless: [],
+                      },
+                    ],
+                  },
+                ],
+              }),
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  vi.stubGlobal('fetch', request);
+  vi.stubEnv('OPENAI_API_KEY', 'test-credential');
+  try {
+    expect(await entry(['compile', '--model', 'gpt-example'])).toBe(0);
+    expect(request).toHaveBeenCalledTimes(1);
+    vi.stubEnv('OPENAI_API_KEY', undefined);
+    write('output/data.ts', '');
+    run('add', '.');
+    expect(await entry(['compile'])).toBe(0);
+    expect(out.mock.calls.at(-1)?.[0]).toContain('new model inputs 0');
+    expect(await entry(['check'])).toBe(1);
+    expect(out.mock.calls.at(-1)?.[0]).toContain('output/data.ts');
+    expect(await entry(['lean', '--with-facts'])).toBe(0);
+    expect(out.mock.calls.at(-1)?.[0]).toContain('generated-');
+    write('guide.md', source + ' Changed.');
+    await expect(entry(['check'])).rejects.toThrow('compile');
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+}, 20_000);

@@ -151,7 +151,8 @@ See the [rule language](docs/design/language.md) for valid output templates, uns
 
 - **Node.js** `^22.13.0 || ^24.0.0 || >=26.0.0` and a package manager.
 - **Git** with the base revision available locally for replacement checks.
-- **Lean** is only for contributors verifying the engine. Users run the npm package.
+- **Lean 4.37.1** is optional for replaying exported programs or verifying the engine. The CLI runs without it.
+- **OpenAI access** is optional for [translating unfamiliar wording](#translate-existing-prose-with-openai). Local checks, built-in translation and Lean export require no key.
 
 ---
 
@@ -190,7 +191,7 @@ Use [the source contract](docs/design/sources.md) for additional relations. Keep
 
 ## 🔐 Continuous Integration
 
-The checker uses local Git data. It needs no GitHub API token, network service or AI model. Install dependencies and check out the base history before running it.
+Run `check` in CI. Keep `compile` in a trusted authoring environment and commit `alignment.generated.json` if you use it. Missing or stale translations stop the run. The checker uses local Git data. It needs no GitHub API token, network service or AI model. Install dependencies and check out the base history before running it.
 
 > [!WARNING]
 > The settings file and repository command execute code from the checkout. Run pull requests from forks without secrets or write credentials. Use `pull_request` and disable persisted checkout credentials.
@@ -219,6 +220,22 @@ Every active rule still runs across the checkout. Deleting a file can break a re
 ---
 
 ## 📖 Usage
+
+### Translate existing prose with OpenAI
+
+Try `code-align list` first. When the built-in parser leaves decisions for review, you can ask OpenAI to propose additional checks. This step is optional and makes billable requests. Review the selected Markdown paths and run it only in a trusted checkout with `OPENAI_API_KEY` available.
+
+```bash
+npx code-align compile --model gpt-6.2-sol
+npx code-align list
+git add alignment.generated.json
+git diff --cached -- alignment.generated.json
+npx code-align check --base origin/main
+```
+
+The first run sends eligible decision files to OpenAI. After that it reuses the saved translation whenever the document text is unchanged, including after renames and code-only edits. A change to one paragraph sends the whole selected file. Keep secrets out of decision documents. Review scope, exceptions and uncovered requirements before committing the generated file alongside the decisions.
+
+The model returns data. Code-align verifies exact quotations, checks the rule syntax, then uses the same rules for the local checker and the [Lean export](#replay-the-checks-in-lean). A model can quote the right sentence and still enforce the wrong rule. See [generation and review](docs/design/generation.md) for examples and privacy limits.
 
 ### Find a forbidden import
 
@@ -293,6 +310,7 @@ A completed check writes one JSON object to stdout, even when it finds violation
 | --- | --- |
 | `code-align init` | Ask for a replacement policy and write the settings and example workflow. |
 | `code-align init --force` | Allow existing setup files to be overwritten. |
+| `code-align compile [--model <id>]` | Propose checks for new or changed decisions using OpenAI at high reasoning effort. Specify the model on the first run. |
 | `code-align check` | Find contradictions, broken rules, stale quotes and unused exceptions. |
 | `--base <revision>` | Compare decisions with a local commit, branch or tag. |
 | `--format text\|markdown\|json` | Choose the check report format. Text is the default. |

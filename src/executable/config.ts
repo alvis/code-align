@@ -158,7 +158,12 @@ function spawnConfig(root: string, loader: string, path: string): string {
         '../index.' + import.meta.url.split('.').at(-1),
       ),
     ],
-    { cwd: root, stdio: ['ignore', 'pipe', 'pipe', 'pipe'], encoding: 'utf8' },
+    {
+      cwd: root,
+      env: { ...process.env, OPENAI_API_KEY: undefined },
+      stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
+      encoding: 'utf8',
+    },
   );
   if (result.status !== 0) {
     throw new Error(result.stderr);

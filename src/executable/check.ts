@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { readDocument } from '../document/index';
+import { lockPath, readDecisions } from '../document/generated';
 import { exceptions } from '../document/known';
 import { review } from '../document/revisions';
 import { filter, git, read } from '../fact/files';
@@ -13,13 +13,13 @@ import { assess } from './evaluate';
 
 import { classify, comparison } from './history';
 
-import type { Config, Evidence, Report } from '#rule/types';
+import type { Evidence, Report } from '#rule/types';
 
-import type { Entry } from '../document/index';
+import type { Selection } from '../document/generated';
+import type { Decision, Entry } from '../document/index';
 
 import type { Comparison } from './history';
 
-type Decision = ReturnType<typeof readDocument>;
 type Changes = NonNullable<Report['changes']>;
 
 export interface Options {
@@ -30,8 +30,8 @@ export interface Options {
 
 const discover = (
   root: string,
-  select: (path: string) => boolean,
-  vocabulary: Config['vocabulary'],
+  selection: Selection,
+  requireLock: boolean,
 ): Decision[] => {
   const files = git(
     root,
@@ -42,13 +42,29 @@ const discover = (
     '-z',
   )
     .split('\0')
-    .filter(Boolean)
-    .filter(select);
-  const docs = [...new Set(files)]
-    .sort()
-    .map((path) => readDocument(path, read(root, path), vocabulary));
+    .filter(Boolean);
+  const locked = existsSync(resolve(root, lockPath));
+  if (!locked && (requireLock || files.includes(lockPath))) {
+    throw new Problem(
+      'invalid-document',
+      'Missing ' + lockPath + '. Run code-align compile.',
+    );
+  }
 
-  return docs;
+  return readDecisions(
+    files,
+    (path) => {
+      if (locked && !existsSync(resolve(root, path))) {
+        throw new Problem(
+          'invalid-document',
+          'Missing decision source ' + path + '. Run code-align compile.',
+        );
+      }
+
+      return read(root, path);
+    },
+    { ...selection, raw: locked ? read(root, lockPath) : undefined },
+  );
 };
 const scope = (docs: Decision[], diff: Comparison): Changes => {
   const { paths } = diff;
@@ -85,11 +101,12 @@ export async function inspect(
   options: Options,
 ): Promise<{ report: Report; facts: Evidence[]; entries: Entry[] }> {
   const { config, catalog } = settings(root);
-  const select = filter(config.decisions);
-  const docs = discover(root, select, config.vocabulary);
-  const diff = options.base
-    ? comparison(root, options.base, { select, vocabulary: config.vocabulary })
-    : null;
+  const selection = {
+    select: filter(config.decisions),
+    vocabulary: config.vocabulary,
+  };
+  const diff = options.base ? comparison(root, options.base, selection) : null;
+  const docs = discover(root, selection, diff?.locked ?? false);
   const whole = config.replacement === 'whole';
   const decisions = review(docs, whole, diff);
   if (diff?.paths.includes('alignment.config.ts')) {
