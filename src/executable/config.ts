@@ -4,7 +4,7 @@ import { lstatSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 import { git } from '../fact/files';
-import { list, object, Problem, string } from '../rule/index';
+import { list, object, pathName, Problem, string } from '../rule/index';
 
 import type { Config } from '../index';
 
@@ -45,6 +45,27 @@ const register = (raw: unknown, catalog: Map<string, number>): void => {
     catalog.set(key, arity);
   }
 };
+const vocabulary = (raw: unknown): void => {
+  for (const [subject, nouns] of Object.entries(object(raw))) {
+    if (!/^[a-z][a-z-]*$/.test(subject)) {
+      throw new Error('Expected a lower-case vocabulary subject');
+    }
+    for (const [noun, value] of Object.entries(object(nouns))) {
+      const parts = pathName(value).split('/');
+      if (
+        !/^[a-z][a-z-]*(?: [a-z][a-z-]*)*$/.test(noun) ||
+        !parts.includes('{name}') ||
+        parts.some(
+          (part) => !/^(?:\{name\}|[A-Za-z0-9_@.$~%:#=-]+)$/.test(part),
+        )
+      ) {
+        throw new Error(
+          'Expected a lower-case noun and a file path with a {name} segment',
+        );
+      }
+    }
+  }
+};
 /**
  * Validate the settings and register each supplied relation.
  * @param raw Unvalidated repository settings
@@ -54,11 +75,19 @@ export function validate(raw: unknown): {
   config: Config;
   catalog: Map<string, number>;
 } {
-  const config = object(raw, ['decisions', 'replacement', 'sources']);
+  const config = object(raw, [
+    'decisions',
+    'replacement',
+    'sources',
+    'vocabulary',
+  ]);
   if (config.replacement !== 'partial' && config.replacement !== 'whole') {
     throw new Error('Choose whole or partial replacement');
   }
   patterns(config.decisions);
+  if ('vocabulary' in config) {
+    vocabulary(config.vocabulary);
+  }
   const sources = object(config.sources, [
     'depends',
     'file',

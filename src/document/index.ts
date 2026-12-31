@@ -13,10 +13,12 @@ import {
   string,
 } from '../rule/index';
 
+import { automatic } from './automatic';
 import { prose, normalize, quoteLocator } from './quotes';
 
-import type { Key } from '#rule/types';
+import type { Config, Key } from '#rule/types';
 
+import type { CheckSource } from './automatic';
 import type { Markdown } from './quotes';
 
 export { normalize } from './quotes';
@@ -171,22 +173,13 @@ const blockSource = (
   ) {
     throw new Error('Missing Checks heading');
   }
-  const source =
-    section >= 0 && block?.type === 'code' ? block.value : 'checks: []';
+  const source = section >= 0 && block?.type === 'code' ? block.value : '{}';
   const line = section >= 0 ? block!.position!.start.line : 1;
 
   return { line, source };
 };
-const readEntries = (
-  start: { path: string; line: number },
-  checks: unknown,
-  context: {
-    locate: (p: Array<number | string>) => number;
-    lines: (s: string) => number[];
-  },
-): Entry[] => {
-  const { path, line } = start;
-  const { locate, lines } = context;
+const readEntries = (path: string, source: CheckSource): Entry[] => {
+  const { line, checks, locate, lines } = source;
   const seen = new Set<string>();
   const entries = list(checks, true).map((item, i) => {
     const at = { path, line: line + locate(['checks', i]) };
@@ -231,13 +224,31 @@ const readEntries = (
 
   return entries;
 };
+const reference = (item: unknown): Decision['replaces'][number] => {
+  const r = object(item, ['document', 'states', 'id']);
+  if ('id' in r && !('states' in r)) {
+    throw new Error('A rule reference needs its sentence');
+  }
+
+  return {
+    document: pathName(r.document),
+    states: 'states' in r ? normalize(string(r.states)) : null,
+    id: 'id' in r ? slug(r.id) : null,
+  };
+};
+
 /**
- * Read a decision and validate its final Checks section.
+ * Compile plain decisions or validate an existing final Checks section.
  * @param path Repository-relative filename
  * @param text UTF-8 document contents
+ * @param vocabulary Optional path templates for repository terms
  * @returns Decision metadata and checks with source positions
  */
-export function readDocument(path: string, text: string): Decision {
+export function readDocument(
+  path: string,
+  text: string,
+  vocabulary?: Config['vocabulary'],
+): Decision {
   let line = 1;
   try {
     const { children } = fromMarkdown(text);
@@ -246,7 +257,7 @@ export function readDocument(path: string, text: string): Decision {
       children.slice(0, section < 0 ? children.length : section),
       text,
     );
-    const { active, status, number } = activity(path, statuses);
+    const state = activity(path, statuses);
     const fenced = blockSource(children, section, text);
     line = fenced.line;
     const parsed = data(fenced.source);
@@ -257,37 +268,30 @@ export function readDocument(path: string, text: string): Decision {
       'scope',
     ]);
     const lines = quoteLocator(paragraphs);
-    const entries = readEntries({ path, line }, yaml.checks, {
-      locate: parsed.line,
-      lines,
-    });
-    const unchecked = list(yaml.unchecked ?? [], true).map(string);
-    const stale = unchecked.filter((t) => lines(t).length === 0);
+    const source =
+      'checks' in yaml
+        ? {
+            checks: yaml.checks,
+            unchecked: [],
+            line,
+            locate: parsed.line,
+            lines,
+          }
+        : automatic(paragraphs, vocabulary);
+    const entries = readEntries(path, source);
+    const manual = list(yaml.unchecked ?? [], true).map(string);
+    const stale = manual.filter((t) => lines(t).length === 0);
     const scope = list(yaml.scope ?? [], true).map(string);
-    const replaces = list(yaml.replaces ?? [], true).map((item) => {
-      const r = object(item, ['document', 'states', 'id']);
-      if ('id' in r && !('states' in r)) {
-        throw new Error('A rule reference needs its sentence');
-      }
-
-      return {
-        document: pathName(r.document),
-        states: 'states' in r ? normalize(string(r.states)) : null,
-        id: 'id' in r ? slug(r.id) : null,
-      };
-    });
 
     return {
       path,
-      status,
-      number,
-      active,
+      ...state,
       partial,
       entries,
-      unchecked,
+      unchecked: [...new Set([...source.unchecked, ...manual])],
       stale,
       scope,
-      replaces,
+      replaces: list(yaml.replaces ?? [], true).map(reference),
     };
   } catch (error) {
     if (error instanceof Problem) {

@@ -1,8 +1,36 @@
 # Rule language v1
 
-## A document
+## From decisions to checks
 
-After any prose, put a final top-level Markdown section titled `Checks`. Accept ATX or setext headings at any depth, with optional leading emoji and whitespace. Reserve this heading alone. Other headings never identify rules. Require one closed, unindented fenced block tagged `yaml` or `yml` and only whitespace after it. Duplicate sections, misplaced check blocks and malformed fences are errors. A document with no section appears as uncovered. Authors must explicitly inventory the sentences left to people.
+Write a decision in a Markdown paragraph or list item. Code-align recognizes complete sentences, compiles them locally and associates every generated check with the exact wording and source lines. It prints all other sentences under **Review**. Headings, code blocks and status lines do not create rules.
+
+Separate sentences with a period, question mark or exclamation mark followed by whitespace. A final period is optional. The keywords are case-insensitive. Paths and names are case-sensitive. A path can have Markdown backticks. You can use Markdown emphasis. Repeated copies of a sentence share a check and retain all their source lines.
+
+| Sentence | Generated expression |
+| --- | --- |
+| Every file matching packages/{name}/index.ts requires docs/{name}/index.md. | `file(packages/{name}/index.ts)` requires `file(docs/{name}/index.md)` |
+| The file packages/search/index.ts must be allowed. | `possible` for `file(packages/search/index.ts)` |
+| Files matching docs/{name}/index.md are forbidden. | Forbid `file(docs/{name}/index.md)` |
+| Files in src/cli must not import from src/adapters. | Forbid `imports(src/cli/**, src/adapters/**)` |
+| Every file in originals must have a matching file in copies. | `file(originals/{filename})` requires `file(copies/{filename})` |
+
+Import bans also accept “Every file” in place of “Files” and “must never” in place of “must not”. A matching filename means the same immediate child in both folders.
+
+### Repository vocabulary
+
+An optional [vocabulary](sources.md) gives team words concrete paths. With the package vocabulary shown there, these three sentences have the same meaning as the first three rows.
+
+- Every package with an entry point must have a guide.
+- A package named search must be allowed to have an entry point.
+- No package may have a guide.
+
+The first form also accepts “Each”. Both articles “a” and “an” work. Each subject has its own nouns. An unknown noun or subject stays under **Review**. The checker never guesses which path the team means. The named item is one segment made of letters, digits, underscore, dot or hyphen. A placeholder always matches one whole segment. Templates can only reuse a name bound by the condition.
+
+Code-align assigns a stable local ID from the first twelve hexadecimal digits of the SHA-256 digest of the generated expression in compact JSON, prefixed with `auto-`. A line move does not affect this ID. Inspect it with `code-align list`. Duplicate IDs from distinct sentences fail validation. Invalid rule expressions go through the same safety checks as explicit entries.
+
+## Existing checks and optional metadata
+
+A document can end with a top-level Markdown section titled `Checks` for replacement metadata, review scope or existing explicit entries. Accept ATX or setext headings at any depth, with optional leading emoji and whitespace. Reserve this heading alone. Other headings never identify rules. Require one closed, unindented fenced block tagged `yaml` or `yml` and only whitespace after it. Duplicate sections, misplaced check blocks and malformed fences are errors. If the YAML includes a `checks` key, those entries are authoritative, including an empty list. Omit that key to translate prose automatically while keeping any `scope`, `replaces` or `unchecked` metadata.
 
 Example for a hypothetical routing decision, including its source text.
 
@@ -38,7 +66,7 @@ The example seeds only `points`. Requiring `route(home)` to be possible as well 
 Read a single UTF-8 YAML 1.2 core document. Reject duplicate or unknown keys, non-string keys, aliases, anchors, explicit tags, merge keys and coercions. Brackets below mean a sequence in YAML, `?` marks an optional property, and `|` separates grammatical alternatives. All scalar fields here are strings. Quote a whole atom in YAML if it contains YAML punctuation that would change parsing. Use block sequences for atoms with commas.
 
 ```text
-document  = {checks: [entry…], unchecked?: [sentence…], scope?: [glob…], replaces?: [replacement…]}
+document  = {checks?: [entry…], unchecked?: [sentence…], scope?: [glob…], replaces?: [replacement…]}
 entry     = {id: id, states: sentence, when: body, unless?: guards, then: conclusion}
           | {id: id, states: sentence, possible: ground}
 body      = atom | [atom, …]

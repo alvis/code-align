@@ -13,7 +13,7 @@ import { assess } from './evaluate';
 
 import { classify, comparison } from './history';
 
-import type { Evidence, Report } from '#rule/types';
+import type { Config, Evidence, Report } from '#rule/types';
 
 import type { Comparison } from './history';
 
@@ -29,6 +29,7 @@ export interface Options {
 const discover = (
   root: string,
   select: (path: string) => boolean,
+  vocabulary: Config['vocabulary'],
 ): Decision[] => {
   const files = git(
     root,
@@ -43,7 +44,7 @@ const discover = (
     .filter(select);
   const docs = [...new Set(files)]
     .sort()
-    .map((path) => readDocument(path, read(root, path)));
+    .map((path) => readDocument(path, read(root, path), vocabulary));
 
   return docs;
 };
@@ -83,14 +84,16 @@ export async function inspect(
 ): Promise<{ report: Report; facts: Evidence[] }> {
   const { config, catalog } = settings(root);
   const select = filter(config.decisions);
-  const docs = discover(root, select);
-  const diff = options.base ? comparison(root, options.base, select) : null;
+  const docs = discover(root, select, config.vocabulary);
+  const diff = options.base
+    ? comparison(root, options.base, { select, vocabulary: config.vocabulary })
+    : null;
   const whole = config.replacement === 'whole';
   const decisions = review(docs, whole, diff);
   if (diff?.paths.includes('alignment.config.ts')) {
     decisions.warnings.push({
       code: 'settings-changed',
-      message: 'Review changes to source scope and policy.',
+      message: 'Review changes to vocabulary, source scope and policy.',
       rule: null,
       at: null,
     });

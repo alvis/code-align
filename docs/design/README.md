@@ -8,7 +8,7 @@ A pass means that the active, unexcused structural checks held for the observati
 | --- | ---  |
 | [C1 · language](../architecture/decisions/adr-1-rule-language.md) | Use a small positive rule language with explicit IDs and whole-value captures.  |
 | [C2 · evaluation](../architecture/decisions/adr-2-evaluation.md) | Ship TypeScript. Prove the method in Lean and compare independent implementations in CI.  |
-| [C3 · location](../architecture/decisions/adr-3-document.md) | Put quoted checks and manual review sentences in a final Checks section.  |
+| [C3 · location](../architecture/decisions/adr-3-document.md) | Compile supported sentences automatically and preserve existing explicit Checks sections.  |
 | [K4 · sources](../architecture/decisions/adr-4-sources.md) | Offer three built-ins and a strict JSON command.  |
 | [C5 · replacement](../architecture/decisions/adr-5-replacement.md) | Ask every repository for a policy. Use `whole` for this package.  |
 | [C6 · exceptions](../architecture/decisions/adr-6-known-problems.md) | Use exact grounded evidence and explanations in one file.  |

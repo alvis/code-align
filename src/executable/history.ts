@@ -23,14 +23,20 @@ export interface Comparison {
  * Resolve a local revision and read its decision blobs.
  * @param root Absolute Git working directory
  * @param revision Local Git revision supplied by the caller
- * @param select Predicate selecting decision paths
+ * @param options Decision selectors and vocabulary used for both revisions
+ * @param options.select Predicate matching a decision path
+ * @param options.vocabulary Current path templates applied on both sides
  * @returns Commit, changed paths, renames and previous documents
  */
 export function comparison(
   root: string,
   revision: string,
-  select: (path: string) => boolean,
+  options: {
+    select: (path: string) => boolean;
+    vocabulary?: Config['vocabulary'];
+  },
 ): Comparison {
+  const { select, vocabulary } = options;
   try {
     const base = git(
       root,
@@ -72,7 +78,7 @@ export function comparison(
       paths: [...paths].sort(),
       renames,
       docs: files.map((path) =>
-        readDocument(path, git(root, 'show', base + ':' + path)),
+        readDocument(path, git(root, 'show', base + ':' + path), vocabulary),
       ),
     };
   } catch (error) {

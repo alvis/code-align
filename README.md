@@ -11,7 +11,7 @@
 
 **Check pull requests against the decisions your team has written down.**
 
-_Add checks to a README, team guide or design note. See which line of code broke a rule, or follow the reasoning when two decisions disagree._
+_Keep decisions in a README, team guide or design note. Code-align converts supported sentences into checks. See which line of code broke a rule, or follow the reasoning when two decisions disagree._
 
 </div>
 
@@ -46,26 +46,16 @@ For a reproducible CI install, store the tarball at a path available to your run
 
 Choose `whole` if a new document must replace the old one in full. Choose `partial` if a new decision can replace individual rules. There’s no default. Review the generated `alignment.config.ts` and `.github/workflows/code-align.yaml`.
 
-**3. Add a check where the decision lives.** For example, a team might keep this rule in `CONTRIBUTING.md`. Include that file in [your configuration](#-configuration) and put the Checks section at the end. The `states` field quotes the original sentence.
+**3. State the decision once.** For example, put these sentences in `CONTRIBUTING.md`.
 
-````markdown
+```markdown
 # Contributing
 
-The CLI must never import adapters directly. Keep messages easy to understand.
-
-## Checks
-
-```yaml
-scope: [src/cli/**, src/adapters/**]
-unchecked:
-  - Keep messages easy to understand.
-checks:
-  - id: cli-boundary
-    states: The CLI must never import adapters directly.
-    when: imports(src/cli/**, src/adapters/**)
-    then: never
+Files in src/cli must not import from src/adapters.
+Keep messages easy to understand.
 ```
-````
+
+Code-align turns the first sentence into an import check. It puts the second under **Review** because an import graph cannot tell you whether a message is clear. No one needs to write a structured rule.
 
 **4. Inspect the rules and run the check.** Use a base revision that exists in your local clone.
 
@@ -87,7 +77,7 @@ A reviewer sees a new import and remembers a decision about layer boundaries. Wh
 
 ### 💡 The Solution
 
-Keep the rule next to the sentence. Check the decisions together, then check the checkout against them. Follow each failure back to the evidence a reviewer needs.
+Write the decision once. Code-align translates supported sentences locally, checks the decisions together, then checks the checkout against them. Follow each failure back to the evidence a reviewer needs.
 
 ---
 
@@ -97,6 +87,7 @@ Keep the rule next to the sentence. Check the decisions together, then check the
 | --- | --- |
 | Contradictions | Follow each required possibility through the rules to the prohibition it reaches. |
 | Broken rules | See the original sentence, matching facts, missing requirement and source locations. |
+| Automatic translation | Inspect the rule generated from each recognized sentence with `code-align list`. |
 | Quote checks | Find rules whose quoted sentence has disappeared from the document. |
 | Decision history | Check replacements against a local Git revision. |
 | Known problems | Record exact exceptions with reasons and fail when they outlive the problem. |
@@ -130,6 +121,17 @@ Untracked files, including ignored untracked files, never appear in `file`. Comp
 
 ## 📐 Rules
 
+Use path names directly in a decision, or define your repository’s terms once in [the settings](#-configuration). For example, with the vocabulary below the following sentences produce two checks.
+
+```markdown
+Every package with an entry point must have a guide.
+A package named search must be allowed to have an entry point.
+```
+
+A tracked `packages/search/index.ts` requires a tracked `docs/search/index.md`. The second sentence also lets code-align test whether your decisions permit a search package, even before you create it.
+
+The [sentence reference](docs/design/language.md) lists all supported forms. Unrecognized sentences go to **Review**. Read the generated expressions in `code-align list` to verify which paths and facts the checker uses. Existing documents with explicit `checks` keep those entries.
+
 | Syntax | Meaning |
 | --- | --- |
 | `when` | Match one fact or join a list of facts. Repeated names must agree. |
@@ -140,18 +142,6 @@ Untracked files, including ignored untracked files, never appear in `file`. Comp
 | `unless` | Exempt bindings that match fixed values or patterns. |
 | `imports+({p:**}, {p:**})` | Find a nonempty path from a file back to itself. |
 | `unchecked` | List sentences that still need a person’s review. |
-
-For example, require a guide for each package that has an entry point.
-
-```yaml
-checks:
-  - id: package-guide
-    states: Every package with an entry point must have a guide.
-    when: file(packages/{name}/index.ts)
-    then: file(docs/{name}/index.md)
-```
-
-A tracked `packages/search/index.ts` requires a tracked `docs/search/index.md`. The name binds one whole path segment.
 
 See the [rule language](docs/design/language.md) for valid output templates, unsupported conditions and examples.
 
@@ -175,6 +165,12 @@ import { defineConfig } from "code-align"
 export default defineConfig({
   decisions: ["CONTRIBUTING.md", "docs/decisions/**/*.md"],
   replacement: "whole",
+  vocabulary: {
+    package: {
+      "entry point": "packages/{name}/index.ts",
+      guide: "docs/{name}/index.md"
+    }
+  },
   sources: {
     file: true,
     imports: { include: ["src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"] }
@@ -182,7 +178,9 @@ export default defineConfig({
 })
 ```
 
-Checks in selected documents apply by default. Mark a draft with `Status: Draft` to keep it out of force. A superseded status or a `superseded/` folder retires a document. A document with no Checks section appears in `list` as uncovered. The tool reads only the rules you write.
+The optional `vocabulary` maps each term to a file pattern. The same `{name}` must match the same path segment. No paths are built into the checker.
+
+Checks in selected documents apply by default. Mark a draft with `Status: Draft` to keep it out of force. A superseded status or a `superseded/` folder retires a document. A document with no recognized decisions appears in `list` as uncovered.
 
 Use [the source contract](docs/design/sources.md) for additional relations. Keep exceptions in `alignment.known.yaml` with the exact evidence and a reason. A recorded contradiction suspends the specified rule while the conflict remains. Reports name the suspension. An obsolete exception fails the check.
 
@@ -228,11 +226,11 @@ npx code-align check --base origin/main
 
 ```text
 1 file changed · 1 check in scope · 1 new finding · 0 existing
-In scope · CONTRIBUTING.md#cli-boundary
+In scope · CONTRIBUTING.md#auto-7039d87b6466
 Review · CONTRIBUTING.md “Keep messages easy to understand.”
-New · Broken rule · CONTRIBUTING.md#cli-boundary “The CLI must never import adapters directly.”
+New · Broken rule · CONTRIBUTING.md#auto-7039d87b6466 “Files in src/cli must not import from src/adapters.”
   imports(src/cli/run.ts, src/adapters/http.ts) · src/cli/run.ts:1
-Warning · CONTRIBUTING.md#cli-boundary · No relation shared with any possible fact.
+Warning · CONTRIBUTING.md#auto-7039d87b6466 · No relation shared with any possible fact.
 Check failed
 ```
 
@@ -240,36 +238,25 @@ Inspect the evidence with `npx code-align facts imports`. Move the dependency be
 
 ### Explain a contradiction
 
+Use the vocabulary above. Put one sentence in each of three documents under `docs/decisions/`. The output below shows an example with no tracked package files.
+
+| Document | Decision |
+| --- | --- |
+| `search.md` | A package named search must be allowed to have an entry point. |
+| `guides.md` | Every package with an entry point must have a guide. |
+| `layout.md` | No package may have a guide. |
+
 ```bash
 npx code-align check
 ```
 
 ```text
 Contradiction
-  [1] file(packages/search/index.ts) must stay possible · docs/decisions/search.md#search “The search package must be allowed to have an entry point.”
-  [2] file(docs/search/index.md) required by docs/decisions/guides.md#package-guide “Every package with an entry point must have a guide.” using [1]
-  forbidden by docs/decisions/layout.md#no-guides “Package guides must never use the path `docs/{name}/index.md`.” using [2]
+  [1] file(packages/search/index.ts) must stay possible · docs/decisions/search.md#auto-98c2aad9cd77 “A package named search must be allowed to have an entry point.”
+  [2] file(docs/search/index.md) required by docs/decisions/guides.md#auto-b73bc24b6648 “Every package with an entry point must have a guide.” using [1]
+  forbidden by docs/decisions/layout.md#auto-071d78a2b5de “No package may have a guide.” using [2]
 Warning · Replacement was not checked against a base revision.
 Check failed
-```
-
-The first and last steps come from the two files below. The middle step uses the [guide rule](#-rules) in `docs/decisions/guides.md`.
-
-```yaml
-# docs/decisions/search.md
-checks:
-  - id: search
-    states: The search package must be allowed to have an entry point.
-    possible: file(packages/search/index.ts)
-```
-
-```yaml
-# docs/decisions/layout.md
-checks:
-  - id: no-guides
-    states: Package guides must never use the path `docs/{name}/index.md`.
-    when: file(docs/{name}/index.md)
-    then: never
 ```
 
 Deleting the guide cannot fix this conflict. The decisions still require and forbid it in the same possible checkout.
@@ -313,7 +300,7 @@ A bare `code-align` invocation shows help and returns Stricli’s `UnknownComman
 
 The contributor setup uses pnpm and [Presetter 10](https://github.com/alvis/presetter/tree/v10.0.0). TypeScript 7 checks types. [tsrs](https://github.com/oxc-project/tsrs) builds the ESM package. A separate Lean 4.37.1 job compares the evaluators on at least 10,000 generated cases.
 
-Review the [design decisions](docs/architecture/decisions/), [verification plan](docs/design/evaluation.md) and [dependency choices](docs/design/dependencies.md). See [drafting rules for human review](docs/drafting-checks.md).
+Review the [design decisions](docs/architecture/decisions/), [verification plan](docs/design/evaluation.md) and [dependency choices](docs/design/dependencies.md). See [reviewing generated rules](docs/drafting-checks.md).
 
 ```bash
 pnpm install --frozen-lockfile

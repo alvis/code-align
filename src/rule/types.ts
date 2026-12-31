@@ -101,6 +101,7 @@ export interface Report {
 }
 export interface Config {
   decisions: string[];
+  vocabulary?: Record<string, Record<string, string>>;
   replacement: 'partial' | 'whole';
   sources: {
     file?: true;

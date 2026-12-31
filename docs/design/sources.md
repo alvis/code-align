@@ -10,6 +10,12 @@ import { defineConfig } from "code-align"
 export default defineConfig({
   decisions: ["docs/decisions/**/*.md"],
   replacement: "partial",
+  vocabulary: {
+    package: {
+      "entry point": "packages/{name}/index.ts",
+      guide: "docs/{name}/index.md"
+    }
+  },
   sources: {
     file: true,
     depends: true,
@@ -21,6 +27,8 @@ export default defineConfig({
   }
 })
 ```
+
+The optional `vocabulary` associates a subject with nouns and their file paths. Use lower-case English words and hyphens for subjects. A noun can contain several words separated by spaces. Each value must be a repository-relative file template with at least one `{name}` segment. Other segments are literal. These templates give [supported sentences](language.md) a precise meaning. Both sides of a revision comparison use the current vocabulary. Review changes to the settings separately, because a pull request can change how the same sentence is interpreted.
 
 All objects are closed. The only configuration fields are those shown above. Set `file` or `depends` to true to enable it. Set `imports` to an object with one nonempty array of inclusion globs. The command object takes a nonempty string vector `argv` and a nonempty name-to-arity map `relations`. Require nonempty `decisions`, `replacement` and an explicit `sources` map. An omitted source is off. `init` proposes tracked files and workspace dependencies plus imports of tracked JS/TS sources when present. Only enable a source the repository can provide. A non-JS project can use `file` alone. Globs are root-relative with slash separators, `*`, `?`, `**`, braces, classes, dotfiles and leading `!` exclusions. Union positive patterns and subtract exclusions. Reject escaping paths and malformed settings. Resolve symlinks to check containment. Never follow a directory cycle. Reject undecodable names and inputs.
 
