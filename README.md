@@ -182,6 +182,8 @@ The optional `vocabulary` maps each term to a file pattern. The same `{name}` mu
 
 Checks in selected documents apply by default. Mark a draft with `Status: Draft` to keep it out of force. A superseded status or a `superseded/` folder retires a document. A document with no recognized decisions appears in `list` as uncovered.
 
+`code-align check` exits 1 with `no-rules` when the repository has no active rule to enforce. This includes an empty selection, unrecognized prose, or a set containing only possibilities, retired rules or suspended rules. Use `code-align list` to review coverage. An active rule can pass even when its condition matches no files.
+
 Use [the source contract](docs/design/sources.md) for additional relations. Keep exceptions in `alignment.known.yaml` with the exact evidence and a reason. A recorded contradiction suspends the specified rule while the conflict remains. Reports name the suspension. An obsolete exception fails the check.
 
 ---
@@ -261,13 +263,27 @@ Check failed
 
 Deleting the guide cannot fix this conflict. The decisions still require and forbid it in the same possible checkout.
 
+### Replay the checks in Lean
+
+```bash
+npx code-align lean > Decisions.lean
+npx code-align lean --with-facts > Checkout.lean
+lean Checkout.lean
+```
+
+The first command exports current rules and required possibilities. The second also embeds the facts collected from the checkout, including facts from any configured command. Treat the resulting file as repository data. Export runs locally without Lean. To replay a file, use Lean 4.37.1.
+
+Both files contain the method proof, the executable evaluator and an input snapshot. Lean prints the forced facts, conflicting rules and broken rules. The first number of each finding indexes `ruleKeys` starting at zero. Suspended rules are omitted. The evaluator shows raw breaches, including ones excused in CI. Use `check` for the policy result and exit code. A successful Lean replay means the program ran, even if its output contains conflicts.
+
+The proof covers reasoning over formal rules. Read `code-align list` to check the translation and see which parts of a document still need review. An export with zero enforceable rules is refused.
+
 ### Save a machine-readable report
 
 ```bash
 npx code-align check --base origin/main --format json > alignment.json
 ```
 
-A completed check writes one JSON object to stdout, even when it finds violations. The [version 1 contract](docs/design/json.md) describes the findings, proof steps, warnings and source locations. Execution errors go to stderr.
+A completed check writes one JSON object to stdout, even when it finds violations. The [version 2 contract](docs/design/json.md) describes the findings, proof steps, warnings and source locations. Execution errors go to stderr.
 
 ---
 
@@ -280,6 +296,7 @@ A completed check writes one JSON object to stdout, even when it finds violation
 | `code-align check` | Find contradictions, broken rules, stale quotes and unused exceptions. |
 | `--base <revision>` | Compare decisions with a local commit, branch or tag. |
 | `--format text\|markdown\|json` | Choose the check report format. Text is the default. |
+| `code-align lean [--with-facts]` | Write standalone Lean source to stdout. Include collected evidence with `--with-facts`. |
 | `code-align facts [relation]` | Print all collected facts or filter by one relation. |
 | `code-align list` | Show decisions, rules, possibilities, coverage warnings and manual checks. |
 | `--help` | Show application or command help. |
@@ -300,6 +317,8 @@ A bare `code-align` invocation shows help and returns Stricli’s `UnknownComman
 
 The contributor setup uses pnpm and [Presetter 10](https://github.com/alvis/presetter/tree/v10.0.0). TypeScript 7 checks types. [tsrs](https://github.com/oxc-project/tsrs) builds the ESM package. A separate Lean 4.37.1 job compares the evaluators on at least 10,000 generated cases.
 
+After changing the Lean evaluator or proof, run `node scripts/embed-lean.mjs` to refresh the exported source template. Tests check it against both originals.
+
 Review the [design decisions](docs/architecture/decisions/), [verification plan](docs/design/evaluation.md) and [dependency choices](docs/design/dependencies.md). See [reviewing generated rules](docs/drafting-checks.md).
 
 ```bash
@@ -309,6 +328,7 @@ pnpm typecheck
 pnpm test:coverage
 (cd lean && lake build)
 pnpm compare
+node scripts/test-lean-export.mjs
 bash scripts/test-comparison.sh
 node bin/cli.js check
 ```

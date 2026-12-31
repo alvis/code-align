@@ -62,7 +62,7 @@ export interface Evidence {
   locations: At[];
 }
 export interface Report {
-  schemaVersion: 1;
+  schemaVersion: 2;
   command: 'check';
   base: string | null;
   replacement: string;

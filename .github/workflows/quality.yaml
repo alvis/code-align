@@ -34,6 +34,7 @@ jobs:
           use-mathlib-cache: 'false'
           use-github-cache: 'false'
       - run: pnpm compare
+      - run: node scripts/test-lean-export.mjs
       - run: bash scripts/test-comparison.sh
       - name: Check this repository
         env:
@@ -66,8 +67,13 @@ jobs:
           git init -q
           npm install --no-audit --no-fund "$RUNNER_TEMP/code-align.tgz"
           printf 'whole\n' | node_modules/.bin/code-align init
-          node_modules/.bin/code-align check
+          status=0
+          node_modules/.bin/code-align check --format json > empty.json || status=$?
+          test "$status" = 1
+          node -e 'const r = require("./empty.json"); if (r.exitCode !== 1 || !r.findings.some(f => f.code === "no-rules")) process.exit(1)'
           if node_modules/.bin/code-align init <<< whole; then exit 1; fi
+          echo 'Files matching scratch/** are forbidden.' > CONTRIBUTING.md
+          node_modules/.bin/code-align check
           mkdir -p src/cli src/adapters
           echo 'export const adapter = 1' > src/adapters/http.ts
           echo 'import "../adapters/http.js"' > src/cli/run.ts

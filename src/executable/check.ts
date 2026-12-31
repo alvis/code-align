@@ -15,6 +15,8 @@ import { classify, comparison } from './history';
 
 import type { Config, Evidence, Report } from '#rule/types';
 
+import type { Entry } from '../document/index';
+
 import type { Comparison } from './history';
 
 type Decision = ReturnType<typeof readDocument>;
@@ -81,7 +83,7 @@ const scope = (docs: Decision[], diff: Comparison): Changes => {
 export async function inspect(
   root: string,
   options: Options,
-): Promise<{ report: Report; facts: Evidence[] }> {
+): Promise<{ report: Report; facts: Evidence[]; entries: Entry[] }> {
   const { config, catalog } = settings(root);
   const select = filter(config.decisions);
   const docs = discover(root, select, config.vocabulary);
@@ -116,7 +118,7 @@ export async function inspect(
     facts: options.command === 'check' ? evidence!.facts : null,
   });
   const report: Report = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     command: 'check',
     base: diff?.base ?? null,
     replacement: config.replacement,
@@ -131,9 +133,57 @@ export async function inspect(
 
   return {
     report,
+    entries: decisions.entries,
     facts:
       evidence?.facts.filter(
         (e) => !options.relation || e.fact[0] === options.relation,
       ) ?? [],
   };
+}
+
+/**
+ * Export the current formal rules and optional evidence as a Lean program.
+ * @param root Absolute Git working directory
+ * @param withFacts Collect facts using the configured local sources
+ * @returns A standalone evaluation of the rules still in force
+ */
+export async function exportLean(
+  root: string,
+  withFacts: boolean,
+): Promise<string> {
+  const { entries, report, facts } = await inspect(root, {
+    command: withFacts ? 'check' : 'list',
+  });
+  const active = new Set(
+    report.rules
+      .filter((r) => r.state === 'active')
+      .map((r) => JSON.stringify(r.key)),
+  );
+  const enabled = entries.filter((e) => active.has(JSON.stringify(e.key)));
+  if (enabled.every((e) => !e.rule)) {
+    throw new Problem(
+      'no-rules',
+      'No enforceable rules to export. Run code-align list.',
+    );
+  }
+  const invalid = report.findings.find((f) => 'record' in f);
+  if (invalid && 'record' in invalid) {
+    throw new Problem(invalid.code, invalid.message, invalid.at);
+  }
+  const { leanProgram } = await import('../report/lean');
+  const preamble = [
+    withFacts
+      ? '-- Includes observed facts.'
+      : '-- Decisions only. No code facts were collected.',
+    '-- Suspended rules omitted: ' + report.suspended.length,
+    '-- Computed imports unseen: ' + report.unseen.length,
+  ];
+
+  return [
+    ...preamble,
+    leanProgram(
+      enabled,
+      facts.map((e) => e.fact),
+    ),
+  ].join('\n');
 }

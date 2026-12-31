@@ -16,6 +16,16 @@ Separate sentences with a period, question mark or exclamation mark followed by 
 
 Import bans also accept “Every file” in place of “Files” and “must never” in place of “must not”. A matching filename means the same immediate child in both folders.
 
+### Partial folder checks
+
+Code-align recognizes a few direct instructions about tracked paths. It also keeps each sentence under **Review** because a folder can be empty or ignored, and a sentence may contain additional requirements.
+
+- “No checkout holds a `.cache/` folder.” forbids tracked files below the root folder `.cache/`.
+- “Walk `web/views/` and flag any folder named `draft`.” forbids tracked files below a `draft/` folder anywhere within `web/views/`.
+- “`assets/` is organized by medium. The allowed subfolders are a closed set: `icons/`, `photos/`.” checks the immediate subfolder names below `assets/`. Files directly in `assets/` are allowed. Both sentences must appear together in the same paragraph. An ambiguous preceding sentence leaves the list for review.
+
+These checks accept literal paths in backticks. They cannot tell whether a file belongs in an allowed folder. Test them against local examples before relying on them.
+
 ### Repository vocabulary
 
 An optional [vocabulary](sources.md) gives team words concrete paths. With the package vocabulary shown there, these three sentences have the same meaning as the first three rows.

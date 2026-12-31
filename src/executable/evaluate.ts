@@ -167,8 +167,20 @@ const checkEvidence = (
 ): void => {
   const { used, findings, known } = state;
 
-  const byFact = new Map(facts.map((f) => [encode(f.fact), f]));
   const checks = enabled.filter((entry) => entry.rule);
+  if (checks.length === 0) {
+    findings.push({
+      code: 'no-rules',
+      message:
+        'No active rules to enforce. Run code-align list to review coverage.',
+      at: null,
+      rule: null,
+      record: null,
+    });
+
+    return;
+  }
+  const byFact = new Map(facts.map((f) => [encode(f.fact), f]));
   const actual = evaluate(
     checks.map((e) => e.rule!),
     facts.map((f) => f.fact),

@@ -1,4 +1,8 @@
-# Public check report v1
+# Public check report v2
+
+Version 2 adds `no-rules` to the finding codes. Both completed reports and fatal errors carry `schemaVersion: 2`. Repository fact commands still emit version 1.
+
+`check` exits 1 when there are no active rules left to enforce after replacements and suspensions. A `possible` fact alone imposes no constraint on the checkout. The `no-rules` finding has null `at`, `rule` and `record` fields and cannot be excused. A rule can be active even if no observed fact matches its condition.
 
 `check --format json` writes exactly one newline-terminated UTF-8 JSON object on stdout for a completed run, including a failing one. A fatal problem after JSON mode is selected writes one error envelope on stderr, with no result on stdout. Stricli help, version and usage retain their own interface. Text and Markdown render the same result and escape control characters and untrusted Markdown. They expand references to show document path, sentence, rule ID and evidence locations.
 
@@ -8,7 +12,7 @@ A required registration is missing. Line 12 supplied the observed link. The miss
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "command": "check",
   "exitCode": 1,
   "base": null,
@@ -64,18 +68,19 @@ Suspended = {rule: Key, known: Excuse, proof: Proof}
 Unseen    = {at: At, expression: string}
 Changes   = {paths: string[], affected: Key[], manual: {path: string, sentence: string}[],
              introduced: index[], existing: index[], unclassified: index[]}
-Report    = {schemaVersion: 1, command: "check", exitCode: 0 | 1, base: string?, changes: Changes?,
+Report    = {schemaVersion: 2, command: "check", exitCode: 0 | 1, base: string?, changes: Changes?,
              replacement: "whole" | "partial", documents: Document[], rules: Rule[],
              findings: Finding[], warnings: Warning[], suspended: Suspended[], unseen: Unseen[]}
 Finding   = {code: "forbidden" | "missing-head" | "loop", match: Match,
              evidence: Evidence[], known: Excuse?}
           | {code: "contradiction", phase: "full" | "remaining", proof: Proof, known: Excuse?}
+          | {code: "no-rules", at: null, rule: null, message: string, record: null}
           | {code: "outdated-quote" | "invalid-replacement" | "partial-status" |
                    "changed-rule" | "removed-rule" | "unused-exception",
              at: At, rule: Key?, message: string, record: Excuse?}
 WarningCode = "no-base" | "no-shared-relation" | "clarification" | "settings-changed" |
               "uncovered" | "no-documents" | "review-addition"
-Error     = {schemaVersion: 1, command: "check", exitCode: 2,
+Error     = {schemaVersion: 2, command: "check", exitCode: 2,
              error: {code: ErrorCode, message: string, at: At?, rule: Key?}}
 ErrorCode = "invalid-config" | "invalid-document" | "unsupported-rule" | "invalid-known" |
             "unknown-relation" | "unreadable-source" | "unresolved-import" |
@@ -87,9 +92,9 @@ ErrorCode = "invalid-config" | "invalid-document" | "unsupported-rule" | "invali
 - `steps` are topologically ordered. A seed has empty `via`. Otherwise each inner array references a direct fact or a path, as above, using zero-based indices strictly earlier than the current step. The final `rule` and `via` identify the prohibition. The [known file](revisions.md) contains a concrete proof example in YAML. Produce a proof by walking the prohibition's premises left to right, emitting each dependency once before its consumer. Replay all edges, body bindings, guards and heads.
 - `known` is null for a live failure. Keep excused findings visible. Document findings always fail. Include the record only for exception errors. Exit 1 iff an unexcused finding exists. Merge identical full and remaining contradictions into one full finding unless a recorded one survives, in which case keep its unexcused remaining finding too.
 - `expression` is a compact JSON string of the authored check without its ID and sentence. `number` and `status` may be null. `changes` is null without a base. With a base, its three index arrays partition the current `findings` by zero-based position. `paths` lists changed paths, `affected` lists checks in review scope and `manual` lists their manual review sentences. Custom observations and obsolete exceptions may be unclassified.
-- Documents use repository path order. Within documents keep author order. Findings retain evaluation order, with document review followed by contradictions, observed breaches and obsolete records. Treat indices as local to the report.
+- Documents use repository path order. Within documents keep author order. Findings retain evaluation order, with document review followed by contradictions, observed breaches or `no-rules`, then obsolete records. Treat indices as local to the report.
 - Consumers ignore unknown extra fields. Removing fields, changing types or semantics, changing ordering guarantees or extending closed enumerations requires a new schema version. Messages are human text. Branch on codes.
 
 ```json
-{"schemaVersion":1,"command":"check","exitCode":2,"error":{"code":"unknown-relation","message":"No source declares points/2.","at":{"path":"docs/2-links.md","line":16},"rule":["docs/2-links.md","target"]}}
+{"schemaVersion":2,"command":"check","exitCode":2,"error":{"code":"unknown-relation","message":"No source declares points/2.","at":{"path":"docs/2-links.md","line":16},"rule":["docs/2-links.md","target"]}}
 ```

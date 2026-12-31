@@ -11,7 +11,7 @@ import {
 
 import { render } from '../report/index';
 
-import { inspect } from './check';
+import { exportLean, inspect } from './check';
 import { initialize } from './config';
 
 import type { CommandContext } from '@stricli/core';
@@ -138,9 +138,28 @@ const facts = buildCommand({
   docs: { brief: 'Inspect collected facts' },
 });
 
+interface LeanFlags {
+  withFacts?: boolean;
+}
+const lean = buildCommand({
+  func: settle<LeanFlags, []>(async function ({ withFacts }) {
+    this.result(await exportLean(process.cwd(), !!withFacts), 0);
+  }),
+  parameters: {
+    flags: {
+      withFacts: {
+        kind: 'boolean',
+        optional: true,
+        brief: 'Embed the current checkout’s observed facts',
+      },
+    },
+  },
+  docs: { brief: 'Write the active rules as a standalone Lean program' },
+});
+
 const app = buildApplication(
   buildRouteMap({
-    routes: { init, check, facts, list },
+    routes: { init, check, facts, list, lean },
     docs: { brief: 'Check code against decisions written in Markdown' },
   }),
   {

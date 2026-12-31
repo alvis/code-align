@@ -52,7 +52,7 @@ function result(
   });
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     command: 'check',
     base: null,
     replacement: 'whole',
@@ -65,6 +65,26 @@ const text = (r: Report) => render(r, 'text', { command: 'check', facts: [] });
 const read = (known: unknown[]) =>
   exceptions(JSON.stringify({ version: 1, known }));
 describe('reviewable failures', () => {
+  it('reports the lack of enforceable rules in every format', () => {
+    const message =
+      'No active rules to enforce. Run code-align list to review coverage.';
+    const view = { command: 'check', facts: [] };
+    for (const entries of [[], [need]]) {
+      const r = result(entries);
+      expect(text(r)).toBe('no-rules · ' + message + '\nCheck failed');
+      expect(render(r, 'markdown', view)).toBe(
+        '## Code alignment\n\n    no-rules · ' + message + '\n    Check failed',
+      );
+      expect(JSON.parse(render(r, 'json', view))).toMatchObject({
+        schemaVersion: 2,
+        exitCode: 1,
+        findings: [
+          { code: 'no-rules', message, at: null, rule: null, record: null },
+        ],
+      });
+    }
+    expect(result([forbid]).exitCode).toBe(0);
+  });
   it('shows the exact contradiction and only suspends a named cause', () => {
     const r = result(checks);
     expect(text(r)).toBe(
@@ -167,10 +187,10 @@ describe('reviewable failures', () => {
   });
   it('keeps outdated quotes and unsupported rules separate from errors collecting evidence', () => {
     expect(text(result([{ ...need, states: 'Changed.' }]))).toBe(
-      'outdated-quote · Guide.md:6 · Guide.md#need · Changed.\nCheck failed',
+      'outdated-quote · Guide.md:6 · Guide.md#need · Changed.\nno-rules · No active rules to enforce. Run code-align list to review coverage.\nCheck failed',
     );
     expect(text(result([], [], [], ['Old.']))).toBe(
-      'Review · Guide.md “Old.”\noutdated-quote · Guide.md:1 · Old.\nCheck failed',
+      'Review · Guide.md “Old.”\noutdated-quote · Guide.md:1 · Old.\nno-rules · No active rules to enforce. Run code-align list to review coverage.\nCheck failed',
     );
     const args = ['check', '--format', 'json'];
     try {
@@ -178,7 +198,7 @@ describe('reviewable failures', () => {
       expect.fail();
     } catch (error) {
       expect(failure(error, args)).toBe(
-        '{"schemaVersion":1,"command":"check","exitCode":2,"error":{"code":"unknown-relation","message":"No source declares unknown/1.","at":{"path":"Guide.md","line":6},"rule":["Guide.md","need"]}}',
+        '{"schemaVersion":2,"command":"check","exitCode":2,"error":{"code":"unknown-relation","message":"No source declares unknown/1.","at":{"path":"Guide.md","line":6},"rule":["Guide.md","need"]}}',
       );
     }
     try {
@@ -199,7 +219,7 @@ describe('reviewable failures', () => {
       ),
     ).toBe('unreadable-source · x · Access denied');
     expect(failure(new Error('access denied'), ['--format=json'])).toBe(
-      '{"schemaVersion":1,"command":"check","exitCode":2,"error":{"code":"unreadable-source","message":"Error: access denied","at":null,"rule":null}}',
+      '{"schemaVersion":2,"command":"check","exitCode":2,"error":{"code":"unreadable-source","message":"Error: access denied","at":null,"rule":null}}',
     );
   });
   it('renders review scope and escapes control characters', () => {

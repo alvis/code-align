@@ -25,6 +25,94 @@ const doc = (checks: unknown[] = [check], scope = ['src/**']) =>
   JSON.stringify({ checks, unchecked: ['Review compatibility.'], scope }) +
   '\n~~~';
 const base = { command: 'check', base: 'HEAD' } as const;
+it('fails empty and uncovered checkouts while allowing inspection', async () => {
+  const { root, write, commit } = repository();
+  write(file, setup(config));
+  commit();
+  const empty = (await inspect(root, base)).report;
+  expect(empty).toMatchObject({
+    exitCode: 1,
+    changes: { existing: [0] },
+    findings: [{ code: 'no-rules' }],
+    warnings: [{ code: 'no-documents' }],
+  });
+  write('Old.md', 'Status: Superseded\n\n' + doc());
+  write('Notes.md', 'Check usability by hand.');
+  const { report } = await inspect(root, { command: 'check' });
+  expect(report).toMatchObject({
+    exitCode: 1,
+    rules: [{ state: 'inactive' }],
+    findings: [{ code: 'no-rules' }],
+  });
+  for (const command of ['list', 'facts'] as const) {
+    expect((await inspect(root, { command })).report).toMatchObject({
+      exitCode: 0,
+      findings: [],
+    });
+  }
+}, 15_000);
+it('detects a change that replaces the last rule with prose', async () => {
+  const { root, write, commit } = repository();
+  write(file, setup(config));
+  write('Guide.md', doc());
+  commit();
+  write(
+    'Next.md',
+    'Review manually.\n\n## Checks\n~~~yaml\nreplaces:\n  - document: Guide.md\n~~~',
+  );
+  const { report } = await inspect(root, base);
+  expect(report).toMatchObject({
+    exitCode: 1,
+    changes: { introduced: [0] },
+    findings: [{ code: 'no-rules' }],
+  });
+});
+it('fails when an exact exception suspends the only prohibition', async () => {
+  const { root, write, commit } = repository();
+  write(file, setup(config));
+  const rule = ['Guide.md', 'no'];
+  write(
+    'Guide.md',
+    'The file tmp/a must be allowed.\n\n' +
+      doc([
+        check,
+        {
+          id: 'seed',
+          states: 'The file tmp/a must be allowed.',
+          possible: 'file(tmp/a)',
+        },
+      ]),
+  );
+  commit();
+  write('alignment.known.yaml', {
+    version: 1,
+    known: [
+      {
+        id: 'old',
+        reason: 'Legacy.',
+        setAside: rule,
+        contradiction: {
+          rule,
+          via: [[0]],
+          steps: [
+            { fact: ['file', 'tmp/a'], rule: ['Guide.md', 'seed'], via: [] },
+          ],
+        },
+      },
+    ],
+  });
+  const { report } = await inspect(root, base);
+  expect(report).toMatchObject({
+    exitCode: 1,
+    suspended: [{ rule }],
+    changes: { existing: [0], unclassified: [1] },
+    findings: [
+      { code: 'contradiction', known: { id: 'old' } },
+      { code: 'no-rules' },
+    ],
+  });
+});
+
 it('validates settings before collecting evidence', () => {
   expect(() => validate({ ...config, replacement: null })).toThrow('Choose');
   for (const pattern of ['!x', '/abc', 'a/../x']) {

@@ -190,7 +190,7 @@ export const classify = async (
   const baseline =
     Object.keys(sources).length > 0
       ? await baseFacts(root, diff.base, sources)
-      : null;
+      : [];
   const past = assess(diff.docs, previous, {
     known: [],
     catalog,
@@ -203,7 +203,9 @@ export const classify = async (
         report.rules
           .find((r) => JSON.stringify(r.key) === JSON.stringify(f.match.rule))!
           .relations.some((r) => custom.has(r))) ||
-      f.code === 'unused-exception'
+      f.code === 'unused-exception' ||
+      // The baseline never applies the checkout's exceptions.
+      (f.code === 'no-rules' && report.suspended.length > 0)
     ) {
       changes.unclassified.push(i);
     } else if (ids.has(identity(f))) {

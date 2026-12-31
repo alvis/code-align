@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { directoryBan } from './directories';
 import { translate } from './prose';
 
 import type { Config } from '#rule/types';
@@ -34,12 +35,23 @@ const split = (value: string): string[] => {
 };
 
 // Index once so long documents with many unchecked sentences stay linear.
-const sentences = (paragraphs: Paragraph[]): Map<string, number[]> => {
+const sentences = (
+  paragraphs: Paragraph[],
+): {
+  occurrences: Map<string, number[]>;
+  contexts: Map<string, Set<string>>;
+} => {
+  const contexts = new Map<string, Set<string>>();
   const occurrences = new Map<string, number[]>();
   for (const { value, line } of paragraphs) {
     let start = line;
+    let previous = '';
     for (const span of split(value)) {
       const text = span.trim().replaceAll(/\s+/gu, ' ');
+      const parents = contexts.get(text) ?? new Set<string>();
+      parents.add(previous);
+      contexts.set(text, parents);
+      previous = text;
       const positions = occurrences.get(text) ?? [];
       positions.push(start);
       occurrences.set(text, positions);
@@ -47,7 +59,7 @@ const sentences = (paragraphs: Paragraph[]): Map<string, number[]> => {
     }
   }
 
-  return occurrences;
+  return { occurrences, contexts };
 };
 /**
  * Compile supported sentences and retain their locations for the normal rule parser.
@@ -59,21 +71,26 @@ export function automatic(
   paragraphs: Paragraph[],
   vocabulary: Config['vocabulary'],
 ): CheckSource {
-  const quotes = sentences(paragraphs);
+  const { occurrences: quotes, contexts } = sentences(paragraphs);
   const checks: unknown[] = [];
   const unchecked: string[] = [];
   const locations: number[] = [];
   const length = 12;
   for (const [states, positions] of quotes) {
+    const parents = contexts.get(states)!;
     const fields = translate(states, vocabulary);
-    if (fields) {
+    const expression =
+      fields ??
+      directoryBan(states, parents.size === 1 ? [...parents][0]! : '');
+    if (expression) {
       const digest = createHash('sha256')
-        .update(JSON.stringify(fields))
+        .update(JSON.stringify(expression))
         .digest('hex');
       const id = 'auto-' + digest.slice(0, length);
-      checks.push({ id, states, ...fields });
+      checks.push({ id, states, ...expression });
       locations.push(positions[0]!);
-    } else {
+    }
+    if (!fields) {
       unchecked.push(states);
     }
   }

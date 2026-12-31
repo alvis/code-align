@@ -17,7 +17,7 @@ export function failure(error: unknown, args: string[]): string {
     args[args.indexOf('--format') + 1] === 'json'
   ) {
     return JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: 2,
       command: 'check',
       exitCode: 2,
       error: { code, message, at, rule },

@@ -104,3 +104,29 @@ it('separates report, failure and crash statuses at the process boundary', async
     expect.stringContaining('"code":"invalid-base"'),
   );
 }, 15_000);
+
+it('exports decisions and optionally includes observed facts without running Lean', async () => {
+  const { write, run, out } = shell();
+  write(
+    'alignment.config.ts',
+    'export default {decisions:["*.md"],replacement:"partial",sources:{file:true}}',
+  );
+  write('guide.md', 'Keep reviews brief.');
+  await expect(entry(['lean'])).rejects.toMatchObject({ code: 'no-rules' });
+  write('guide.md', 'Files matching outputs/** are forbidden.');
+  write('outputs/real', '');
+  run('add', '.');
+  expect(await entry(['lean'])).toBe(0);
+  expect(out.mock.calls.at(-1)?.[0]).toContain('-- Decisions only.');
+  expect(await entry(['lean', '--with-facts'])).toBe(0);
+  expect(out.mock.calls.at(-1)?.[0]).toContain('-- Includes observed facts.');
+  expect(out.mock.calls.at(-1)?.[0]).toContain('consistent_iff');
+  expect(out.mock.calls.at(-1)?.[0]).not.toEqual(out.mock.calls.at(-2)?.[0]);
+  write(
+    'guide.md',
+    'This has changed.\n\n## Checks\n~~~yaml\nchecks:\n  - id: avoid\n    states: These words are gone.\n    when: file(outputs/**)\n    then: never\n~~~',
+  );
+  await expect(entry(['lean'])).rejects.toMatchObject({
+    code: 'outdated-quote',
+  });
+}, 15_000);
