@@ -1,0 +1,72 @@
+[
+  [
+    0,
+    "THE FINDING",
+    "One file disappeared. Why did this pull request fail?"
+  ],
+  [
+    4.5,
+    "THE CHANGE",
+    "The search package is untouched. Its guide is gone."
+  ],
+  [
+    9,
+    "THE DECISION",
+    "Here's the team's decision. Every package with an entry point must have a guide."
+  ],
+  [
+    15.5,
+    "THE RULE",
+    "Code-align generates the check. The package name links the two paths."
+  ],
+  [
+    22,
+    "THE FACTS",
+    "Code-align reads tracked files from Git. Each path becomes a fact."
+  ],
+  [
+    27.5,
+    "THE PULL REQUEST",
+    "Compare against main. The entry point still exists, but its guide is missing."
+  ],
+  [
+    34,
+    "THE REPAIR",
+    "Restore the guide and stage it. Now the check passes."
+  ],
+  [
+    39,
+    "A NEW DECISION",
+    "Now add one sentence. No package may have a guide."
+  ],
+  [
+    44.5,
+    "THE CONTRADICTION",
+    "We have to allow the search package. That means its guide is now both required and forbidden."
+  ],
+  [
+    54,
+    "LEAN 4  /  FACTS",
+    "The playground converts these decisions into a Lean program. Files become facts."
+  ],
+  [
+    61,
+    "LEAN 4  /  RULES",
+    "Here, “some guide” requires the guide. In the second rule, “none” forbids it."
+  ],
+  [
+    68.5,
+    "LEAN 4  /  PROOF",
+    "Lean proves the decisions conflict. Even an empty repository has that contradiction."
+  ],
+  [
+    76,
+    "THE CROSS-CHECK",
+    "Your checks run locally in TypeScript, without AI. The results matched Lean on ten thousand test cases."
+  ],
+  [
+    84,
+    "GET STARTED",
+    "Pick one decision your team already reviews. Run code-align init."
+  ]
+]

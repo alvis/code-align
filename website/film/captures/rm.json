@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "git",
+    "rm",
+    "docs/search/index.md"
+  ],
+  "output": "rm 'docs/search/index.md'\n",
+  "error": "",
+  "status": 0,
+  "seconds": 0.007
+}

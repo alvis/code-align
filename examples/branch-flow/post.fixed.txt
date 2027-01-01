@@ -1,0 +1,8 @@
+export function post(ready: boolean):void {
+  if (ready) validate();
+  else return;
+  publish();
+}
+export function change(value: {count:number}):number {
+  return value.count + 1;
+}

@@ -1,0 +1,14 @@
+One file disappeared. Why did this pull request fail?
+The search package is untouched. Its guide is gone.
+Here's the team's decision. Every package with an entry point must have a guide.
+Code-align generates the check. The package name links the two paths.
+Code-align reads tracked files from Git. Each path becomes a fact.
+Compare against main. The entry point still exists, but its guide is missing.
+Restore the guide and stage it. Now the check passes.
+Now add one sentence. No package may have a guide.
+We have to allow the search package. That means its guide is now both required and forbidden.
+The playground converts these decisions into a Lean program. Files become facts.
+Here, “some guide” requires the guide. In the second rule, “none” forbids it.
+Lean proves the decisions conflict. Even an empty repository has that contradiction.
+Your checks run locally in TypeScript, without AI. The results matched Lean on ten thousand test cases.
+Pick one decision your team already reviews. Run code-align init.

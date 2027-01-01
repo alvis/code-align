@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "code-align",
+    "facts",
+    "file"
+  ],
+  "output": "file(CONTRIBUTING.md) · CONTRIBUTING.md\nfile(alignment.config.ts) · alignment.config.ts\nfile(packages/search/index.ts) · packages/search/index.ts\nWarning · Replacement was not checked against a base revision.\n",
+  "error": "",
+  "status": 0,
+  "seconds": 1.227
+}

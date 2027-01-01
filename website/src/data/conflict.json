@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 2,
+  "command": "check",
+  "base": "daa23ecba31faad5d3f110b59f229a2cfa2c09a5",
+  "replacement": "whole",
+  "exitCode": 1,
+  "documents": [
+    {
+      "path": "CONTRIBUTING.md",
+      "number": null,
+      "status": null,
+      "active": true,
+      "unchecked": [],
+      "scope": [],
+      "covered": true
+    }
+  ],
+  "rules": [
+    {
+      "key": [
+        "CONTRIBUTING.md",
+        "auto-b73bc24b6648"
+      ],
+      "line": 3,
+      "expression": "{\"when\":\"file(packages/{name}/index.ts)\",\"then\":\"file(docs/{name}/index.md)\"}",
+      "states": "Every package with an entry point must have a guide.",
+      "quoteLines": [
+        3
+      ],
+      "state": "active",
+      "relations": [
+        "file"
+      ],
+      "forcedMatch": true
+    },
+    {
+      "key": [
+        "CONTRIBUTING.md",
+        "auto-98c2aad9cd77"
+      ],
+      "line": 4,
+      "expression": "{\"possible\":\"file(packages/search/index.ts)\"}",
+      "states": "A package named search must be allowed to have an entry point.",
+      "quoteLines": [
+        4
+      ],
+      "state": "active",
+      "relations": [
+        "file"
+      ],
+      "forcedMatch": null
+    },
+    {
+      "key": [
+        "CONTRIBUTING.md",
+        "auto-071d78a2b5de"
+      ],
+      "line": 5,
+      "expression": "{\"when\":\"file(docs/{name}/index.md)\",\"then\":\"never\"}",
+      "states": "No package may have a guide.",
+      "quoteLines": [
+        5
+      ],
+      "state": "active",
+      "relations": [
+        "file"
+      ],
+      "forcedMatch": true
+    }
+  ],
+  "findings": [
+    {
+      "code": "contradiction",
+      "phase": "full",
+      "proof": {
+        "steps": [
+          {
+            "rule": [
+              "CONTRIBUTING.md",
+              "auto-98c2aad9cd77"
+            ],
+            "fact": [
+              "file",
+              "packages/search/index.ts"
+            ],
+            "via": []
+          },
+          {
+            "rule": [
+              "CONTRIBUTING.md",
+              "auto-b73bc24b6648"
+            ],
+            "fact": [
+              "file",
+              "docs/search/index.md"
+            ],
+            "via": [
+              [
+                0
+              ]
+            ]
+          }
+        ],
+        "via": [
+          [
+            1
+          ]
+        ],
+        "rule": [
+          "CONTRIBUTING.md",
+          "auto-071d78a2b5de"
+        ]
+      },
+      "known": null
+    },
+    {
+      "code": "forbidden",
+      "match": {
+        "rule": [
+          "CONTRIBUTING.md",
+          "auto-071d78a2b5de"
+        ],
+        "premises": [
+          [
+            [
+              "file",
+              "docs/search/index.md"
+            ]
+          ]
+        ],
+        "expected": null
+      },
+      "evidence": [
+        {
+          "fact": [
+            "file",
+            "docs/search/index.md"
+          ],
+          "locations": [
+            {
+              "path": "docs/search/index.md",
+              "line": null
+            }
+          ]
+        }
+      ],
+      "known": null
+    }
+  ],
+  "warnings": [
+    {
+      "code": "review-addition",
+      "message": "No package may have a guide.",
+      "at": {
+        "path": "CONTRIBUTING.md",
+        "line": 5
+      },
+      "rule": [
+        "CONTRIBUTING.md",
+        "auto-071d78a2b5de"
+      ]
+    }
+  ],
+  "suspended": [],
+  "unseen": [],
+  "changes": {
+    "paths": [
+      "CONTRIBUTING.md",
+      "docs/search/index.md"
+    ],
+    "affected": [
+      [
+        "CONTRIBUTING.md",
+        "auto-b73bc24b6648"
+      ],
+      [
+        "CONTRIBUTING.md",
+        "auto-98c2aad9cd77"
+      ],
+      [
+        "CONTRIBUTING.md",
+        "auto-071d78a2b5de"
+      ]
+    ],
+    "manual": [],
+    "introduced": [
+      0,
+      1
+    ],
+    "existing": [],
+    "unclassified": []
+  }
+}

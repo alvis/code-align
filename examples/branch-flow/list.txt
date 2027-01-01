@@ -1,0 +1,18 @@
+CONTRIBUTING.md · active
+  active · CONTRIBUTING.md#syntax-2127780f3030f9cb “Every function signature must declare its return type.”
+    {"when":["returnAnnotation(**, **, inferred)"],"then":"never"}
+  active · CONTRIBUTING.md#syntax-63e330e42e150880 “Every call to `publish()` must be preceded on every path by a call to `validate()` in the same function.”
+    {"when":["flowCall({file:**}, {site}, publish)"],"then":"beforeCall({file:**}, {site}, validate)"}
+  active · CONTRIBUTING.md#syntax-7e95bceea8bfe1f2 “Never mutate parameters.”
+    {"when":["parameterWrite(**, **)"],"then":"never"}
+  active · CONTRIBUTING.md#syntax-d13b91d5c1629fed “Never call `archive()` from `tools`.”
+    {"when":["importedCall(**, \"tools\", archive)"],"then":"never"}
+Review · CONTRIBUTING.md “Every call to `publish()` must be preceded on every path by a call to `validate()` in the same function.”
+Review · CONTRIBUTING.md “Never mutate parameters.”
+Review · CONTRIBUTING.md “Every function signature must declare its return type.”
+Review · CONTRIBUTING.md “Never call `archive()` from `tools`.”
+Warning · Replacement was not checked against a base revision.
+Warning · CONTRIBUTING.md#syntax-2127780f3030f9cb · No relation shared with any possible fact.
+Warning · CONTRIBUTING.md#syntax-63e330e42e150880 · No relation shared with any possible fact.
+Warning · CONTRIBUTING.md#syntax-7e95bceea8bfe1f2 · No relation shared with any possible fact.
+Warning · CONTRIBUTING.md#syntax-d13b91d5c1629fed · No relation shared with any possible fact.

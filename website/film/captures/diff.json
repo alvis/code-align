@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "git",
+    "diff",
+    "--name-status",
+    "main"
+  ],
+  "output": "D\tdocs/search/index.md\n",
+  "error": "",
+  "status": 0,
+  "seconds": 0.005
+}

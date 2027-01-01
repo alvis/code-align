@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 2,
+  "command": "check",
+  "base": "c33cff815d1a70c43e2d25abd5763b2d530d6fc2",
+  "replacement": "whole",
+  "exitCode": 1,
+  "documents": [
+    {
+      "path": "CONTRIBUTING.md",
+      "number": null,
+      "status": null,
+      "active": true,
+      "unchecked": [
+        "Keep messages easy to understand."
+      ],
+      "scope": [],
+      "covered": true
+    }
+  ],
+  "rules": [
+    {
+      "key": [
+        "CONTRIBUTING.md",
+        "auto-7039d87b6466"
+      ],
+      "line": 3,
+      "expression": "{\"when\":\"imports(src/cli/**, src/adapters/**)\",\"then\":\"never\"}",
+      "states": "Files in src/cli must not import from src/adapters.",
+      "quoteLines": [
+        3
+      ],
+      "state": "active",
+      "relations": [
+        "imports"
+      ],
+      "forcedMatch": false
+    }
+  ],
+  "findings": [
+    {
+      "code": "forbidden",
+      "match": {
+        "rule": [
+          "CONTRIBUTING.md",
+          "auto-7039d87b6466"
+        ],
+        "premises": [
+          [
+            [
+              "imports",
+              "src/cli/run.ts",
+              "src/adapters/http.ts"
+            ]
+          ]
+        ],
+        "expected": null
+      },
+      "evidence": [
+        {
+          "fact": [
+            "imports",
+            "src/cli/run.ts",
+            "src/adapters/http.ts"
+          ],
+          "locations": [
+            {
+              "path": "src/cli/run.ts",
+              "line": 1
+            }
+          ]
+        }
+      ],
+      "known": null
+    }
+  ],
+  "warnings": [
+    {
+      "code": "no-shared-relation",
+      "message": "No relation shared with any possible fact.",
+      "rule": [
+        "CONTRIBUTING.md",
+        "auto-7039d87b6466"
+      ],
+      "at": {
+        "path": "CONTRIBUTING.md",
+        "line": 3
+      }
+    }
+  ],
+  "suspended": [],
+  "unseen": [],
+  "changes": {
+    "paths": [
+      "src/cli/run.ts"
+    ],
+    "affected": [
+      [
+        "CONTRIBUTING.md",
+        "auto-7039d87b6466"
+      ]
+    ],
+    "manual": [
+      {
+        "path": "CONTRIBUTING.md",
+        "sentence": "Keep messages easy to understand."
+      }
+    ],
+    "introduced": [
+      0
+    ],
+    "existing": [],
+    "unclassified": []
+  }
+}

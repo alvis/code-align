@@ -1,0 +1,1 @@
+{"rules":[{"body":[{"rel":"file","args":[["=docs","?name","=index.md"]]}],"head":null,"guards":[]},{"body":[{"rel":"file","args":[["=packages","?name","=index.ts"]]}],"head":{"rel":"file","args":[["=docs","?name","=index.md"]]},"guards":[]}],"required":[["file","packages/search/index.ts"]],"observed":[]}

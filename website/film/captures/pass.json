@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "code-align",
+    "check",
+    "--base",
+    "main"
+  ],
+  "output": "1 file changed · 2 checks in scope · 0 new findings · 0 existing\nIn scope · CONTRIBUTING.md#auto-b73bc24b6648\nIn scope · CONTRIBUTING.md#auto-98c2aad9cd77\nCheck passed\n",
+  "error": "",
+  "status": 0,
+  "seconds": 0.755
+}

@@ -1,0 +1,4 @@
+{"broken":[[0,[[["file","packages/search/index.ts"]],["file","docs/search/index.md"]]]],"conflicts":[],"forced":[["file","packages/search/index.ts"],["file","docs/search/index.md"]],"observedPaths":[],"paths":[]}
+{"broken":[],"conflicts":[],"forced":[["file","packages/search/index.ts"],["file","docs/search/index.md"]],"observedPaths":[],"paths":[]}
+{"broken":[],"conflicts":[[0,[[["file","docs/search/index.md"]],null]]],"forced":[["file","packages/search/index.ts"],["file","docs/search/index.md"]],"observedPaths":[],"paths":[]}
+{"broken":[[0,[[["file","docs/search/index.md"]],null]]],"conflicts":[[0,[[["file","docs/search/index.md"]],null]]],"forced":[["file","packages/search/index.ts"],["file","docs/search/index.md"]],"observedPaths":[],"paths":[]}

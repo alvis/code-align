@@ -388,6 +388,8 @@ After changing the Lean evaluator or proof, run `node scripts/embed-lean.mjs` to
 
 Review the [design decisions](docs/architecture/decisions/), [verification plan](docs/design/evaluation.md) and [dependency choices](docs/design/dependencies.md). See [reviewing generated rules](docs/drafting-checks.md).
 
+Try the [runnable examples](examples/), read the [coverage findings](docs/research/coverage.md) or explore the [documentation site and demo](website/README.md). See [AGENTS.md](AGENTS.md) for the contributor workflow.
+
 ```bash
 pnpm install --frozen-lockfile
 pnpm build

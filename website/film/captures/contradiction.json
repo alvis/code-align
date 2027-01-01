@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "code-align",
+    "list"
+  ],
+  "output": "CONTRIBUTING.md · active\n  active · CONTRIBUTING.md#auto-b73bc24b6648 “Every package with an entry point must have a guide.”\n    {\"when\":\"file(packages/{name}/index.ts)\",\"then\":\"file(docs/{name}/index.md)\"}\n  active · CONTRIBUTING.md#auto-98c2aad9cd77 “A package named search must be allowed to have an entry point.”\n    {\"possible\":\"file(packages/search/index.ts)\"}\n  active · CONTRIBUTING.md#auto-071d78a2b5de “No package may have a guide.”\n    {\"when\":\"file(docs/{name}/index.md)\",\"then\":\"never\"}\nContradiction\n  [1] file(packages/search/index.ts) must stay possible · CONTRIBUTING.md#auto-98c2aad9cd77 “A package named search must be allowed to have an entry point.”\n  [2] file(docs/search/index.md) required by CONTRIBUTING.md#auto-b73bc24b6648 “Every package with an entry point must have a guide.” using [1]\n  forbidden by CONTRIBUTING.md#auto-071d78a2b5de “No package may have a guide.” using [2]\nWarning · Replacement was not checked against a base revision.\n",
+  "error": "",
+  "status": 1,
+  "seconds": 0.87
+}

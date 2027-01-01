@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "code-align",
+    "check",
+    "--base",
+    "main"
+  ],
+  "output": "1 file changed · 2 checks in scope · 1 new finding · 0 existing\nIn scope · CONTRIBUTING.md#auto-b73bc24b6648\nIn scope · CONTRIBUTING.md#auto-98c2aad9cd77\nNew · Broken rule · CONTRIBUTING.md#auto-b73bc24b6648 “Every package with an entry point must have a guide.”\n  file(packages/search/index.ts) · packages/search/index.ts\n  Missing · file(docs/search/index.md)\nCheck failed\n",
+  "error": "",
+  "status": 1,
+  "seconds": 1.37
+}

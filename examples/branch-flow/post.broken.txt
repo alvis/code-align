@@ -1,0 +1,9 @@
+import {archive as old} from 'tools';
+export function post(ready: boolean) {
+  if (ready) validate();
+  publish();
+}
+export function change(value: { count: number }):void {
+  value.count++;
+  old();
+}

@@ -1,0 +1,7 @@
+'consistent_iff' does not depend on any axioms
+'no_valid_world' does not depend on any axioms
+("Required", [["file", "packages/search/index.ts"]])
+("Forced", [["file", "packages/search/index.ts"], ["file", "docs/search/index.md"]])
+("Observed", [])
+("Contradicting rules", [2])
+("Broken rules", [])

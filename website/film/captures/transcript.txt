@@ -1,0 +1,11 @@
+Lean (version 4.37.1, x86_64-unknown-linux-gnu, commit 6be762c4573d467cf3159beda61a8e74cc269a36, Release)
+'consistent_iff' does not depend on any axioms
+'no_valid_world' does not depend on any axioms
+some [["file", "packages/search/index.ts"], ["file", "docs/search/index.md"]]
+[(0, [["file", "docs/search/index.md"]], none),
+ (1, [["file", "packages/search/index.ts"]], some ["file", "docs/search/index.md"])]
+Guide deleted: conflicts = 0, broken rules = 1
+Guide restored: conflicts = 0, broken rules = 0
+Ban added, no files observed: conflicts = 1, broken rules = 0
+Ban added, guide restored: conflicts = 1, broken rules = 1
+{"broken":[],"conflicts":[[0,[[["file","docs/search/index.md"]],null]]],"forced":[["file","packages/search/index.ts"],["file","docs/search/index.md"]],"observedPaths":[],"paths":[]}

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 202" role="img" aria-labelledby="title">
+  <title id="title">A smiling yellow spirit level with a centered bubble and a green check mark</title>
+  <defs>
+    <linearGradient id="case" x2="0" y2="1">
+      <stop stop-color="#ffed84"/>
+      <stop offset="1" stop-color="#ffba36"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#7de185"/>
+      <stop offset="1" stop-color="#d7fa67"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="128" cy="181" rx="87" ry="7" fill="#355373" opacity=".16"/>
+  <g stroke="#172c43" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M94 149v18m65-18v18" fill="none" stroke-width="8"/>
+    <path d="M98 177H72c-4-15 25-19 26-8zm57 0h26c4-15-25-19-26-8z" fill="#42597a"/>
+    <rect x="19" y="62" width="218" height="91" rx="14" fill="#de7c22"/>
+    <rect x="19" y="53" width="218" height="92" rx="14" fill="url(#case)"/>
+    <path d="M31 70q0-7 7-7h29M30 82v4" fill="none" stroke="#fff6c6" stroke-width="6"/>
+    <path d="M41 143v-17m14 17v-8m14 8v-12m14 12v-8m90 8v-8m14 8v-12m14 12v-8m14 8v-17" stroke-width="3.5"/>
+    <rect x="73" y="44" width="110" height="42" rx="15" fill="#fefbf1"/>
+    <rect x="80" y="51" width="96" height="28" rx="10" fill="url(#glass)" stroke-width="3"/>
+    <path d="M108 52v25m40-25v25" stroke-width="3"/>
+    <rect x="114" y="55" width="28" height="20" rx="10" fill="#fcffdf" stroke-width="2.5"/>
+    <path d="M88 58h13m54 0h12" stroke="#f5ffce" stroke-width="3"/>
+    <path d="M112 111q16 23 32 0" fill="none"/>
+    <g fill="#172c43" stroke="none">
+      <ellipse cx="83" cy="103" rx="7.5" ry="11"/>
+      <ellipse cx="173" cy="103" rx="7.5" ry="11"/>
+      <g fill="white"><circle cx="85" cy="99" r="2.7"/><circle cx="175" cy="99" r="2.7"/></g>
+      <g fill="#ff8661"><ellipse cx="66" cy="114" rx="10" ry="5"/><ellipse cx="190" cy="114" rx="10" ry="5"/></g>
+    </g>
+    <circle cx="217" cy="50" r="30" fill="#44d695"/>
+    <path d="m203 50 10 10 18-21" fill="none" stroke="white" stroke-width="7"/>
+    <path d="M46 34V14M36 24h20m-41 5v10m-5-5h10" fill="none" stroke="#efab2d" stroke-width="4"/>
+  </g>
+</svg>

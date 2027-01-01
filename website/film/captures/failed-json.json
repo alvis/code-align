@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "code-align",
+    "check",
+    "--base",
+    "main",
+    "--format",
+    "json"
+  ],
+  "output": "{\"schemaVersion\":1,\"command\":\"check\",\"base\":\"daa23ecba31faad5d3f110b59f229a2cfa2c09a5\",\"replacement\":\"whole\",\"exitCode\":1,\"documents\":[{\"path\":\"CONTRIBUTING.md\",\"number\":null,\"status\":null,\"active\":true,\"unchecked\":[],\"scope\":[],\"covered\":true}],\"rules\":[{\"key\":[\"CONTRIBUTING.md\",\"auto-b73bc24b6648\"],\"line\":3,\"expression\":\"{\\\"when\\\":\\\"file(packages/{name}/index.ts)\\\",\\\"then\\\":\\\"file(docs/{name}/index.md)\\\"}\",\"states\":\"Every package with an entry point must have a guide.\",\"quoteLines\":[3],\"state\":\"active\",\"relations\":[\"file\"],\"forcedMatch\":true},{\"key\":[\"CONTRIBUTING.md\",\"auto-98c2aad9cd77\"],\"line\":4,\"expression\":\"{\\\"possible\\\":\\\"file(packages/search/index.ts)\\\"}\",\"states\":\"A package named search must be allowed to have an entry point.\",\"quoteLines\":[4],\"state\":\"active\",\"relations\":[\"file\"],\"forcedMatch\":null}],\"findings\":[{\"code\":\"missing-head\",\"match\":{\"rule\":[\"CONTRIBUTING.md\",\"auto-b73bc24b6648\"],\"premises\":[[[\"file\",\"packages/search/index.ts\"]]],\"expected\":[\"file\",\"docs/search/index.md\"]},\"evidence\":[{\"fact\":[\"file\",\"packages/search/index.ts\"],\"locations\":[{\"path\":\"packages/search/index.ts\",\"line\":null}]}],\"known\":null}],\"warnings\":[],\"suspended\":[],\"unseen\":[],\"changes\":{\"paths\":[\"docs/search/index.md\"],\"affected\":[[\"CONTRIBUTING.md\",\"auto-b73bc24b6648\"],[\"CONTRIBUTING.md\",\"auto-98c2aad9cd77\"]],\"manual\":[],\"introduced\":[0],\"existing\":[],\"unclassified\":[]}}\n",
+  "error": "",
+  "status": 1,
+  "seconds": 1.181
+}

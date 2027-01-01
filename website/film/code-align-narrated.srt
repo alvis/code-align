@@ -1,0 +1,55 @@
+1
+00:00:00,200 --> 00:00:04,300
+One file disappeared. Why did this pull request fail?
+
+2
+00:00:04,700 --> 00:00:08,800
+The search package is untouched. Its guide is gone.
+
+3
+00:00:09,200 --> 00:00:15,300
+Here's the team's decision. Every package with an entry point must have a guide.
+
+4
+00:00:15,700 --> 00:00:21,800
+Code-align generates the check. The package name links the two paths.
+
+5
+00:00:22,200 --> 00:00:27,300
+Code-align reads tracked files from Git. Each path becomes a fact.
+
+6
+00:00:27,700 --> 00:00:33,800
+Compare against main. The entry point still exists, but its guide is missing.
+
+7
+00:00:34,200 --> 00:00:38,800
+Restore the guide and stage it. Now the check passes.
+
+8
+00:00:39,200 --> 00:00:44,300
+Now add one sentence. No package may have a guide.
+
+9
+00:00:44,700 --> 00:00:53,800
+We have to allow the search package. That means its guide is now both required and forbidden.
+
+10
+00:00:54,200 --> 00:01:00,800
+The playground converts these decisions into a Lean program. Files become facts.
+
+11
+00:01:01,200 --> 00:01:08,300
+Here, “some guide” requires the guide. In the second rule, “none” forbids it.
+
+12
+00:01:08,700 --> 00:01:15,800
+Lean proves the decisions conflict. Even an empty repository has that contradiction.
+
+13
+00:01:16,200 --> 00:01:23,800
+Your checks run locally in TypeScript, without AI. The results matched Lean on ten thousand test cases.
+
+14
+00:01:24,200 --> 00:01:29,800
+Pick one decision your team already reviews. Run code-align init.

@@ -16,6 +16,8 @@ A pass means that at least one rule was enforceable, that the active, unexcused 
 
 See the [runtime dependencies](dependencies.md), [JSON contract](json.md), [configuration](sources.md), [rule language](language.md), [evaluation](evaluation.md) and [replacement policy](revisions.md).
 
+See [coverage findings and the next experiment](../research/coverage.md) for the offline translation baseline.
+
 ### Why these questions matter
 
 - A segment cannot bind `services/billing`. Using the sketch verbatim would miss both the intended exception and other nested dependents. Whole captures cover deep paths without permitting recursive growth.

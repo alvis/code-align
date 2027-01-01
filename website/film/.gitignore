@@ -1,0 +1,7 @@
+speech-*/
+*.wav
+*.mp3
+*.mp4
+*.png
+__pycache__/
+timings.json

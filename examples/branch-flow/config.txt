@@ -1,0 +1,4 @@
+export default {
+  decisions:['CONTRIBUTING.md'], replacement:'partial',
+  sources:{file:true,syntax:{include:['src/**/*.ts']}}
+};
