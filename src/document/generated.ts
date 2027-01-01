@@ -10,11 +10,9 @@ import {
   string,
 } from '../rule/index';
 
+import { evidenceRules } from './evidence';
 import { readDocument, readEntries } from './index';
 import { meaning } from './meaning';
-import { obligations } from './obligations';
-import { packageObligations } from './packages';
-import { structural } from './structural';
 
 import type { Config } from '#rule/types';
 
@@ -222,15 +220,13 @@ const localDecision = (
     doc.explicit ||
     !doc.active ||
     !catalog ||
-    (!catalog.has('calls') && !catalog.has('configFile'))
+    (!catalog.has('calls') &&
+      !catalog.has('configFile') &&
+      !catalog.has('imports'))
   ) {
     return doc;
   }
-  const rules = [
-    ...obligations(text, catalog),
-    ...structural(text, catalog),
-    ...packageObligations(text, catalog),
-  ];
+  const rules = evidenceRules(text, catalog);
   const idLength = 16;
   const checks = rules.map(({ states, ...fields }) => ({
     id: 'syntax-' + sourceHash(JSON.stringify(fields)).slice(0, idLength),

@@ -106,6 +106,17 @@ type Mode = 'when' | 'then' | 'guard' | 'possible';
 const patternFor = (
   names: Map<string, string>,
 ): ((text: string, mode: Mode) => string[]) => {
+  function reference(text: string, name: string): string {
+    if (text !== '{' + name + '}') {
+      throw new Error('A guard reference must be a single {name}: ' + text);
+    }
+    const token = names.get(name);
+    if (!token) {
+      throw new Error('Unbound guard reference ' + name);
+    }
+
+    return token;
+  }
   function pattern(text: string, mode: Mode): string[] {
     if (text.startsWith('"')) {
       const literal = JSON.parse(text);
@@ -125,10 +136,13 @@ const patternFor = (
         return '=' + part;
       }
       const capture = /^\{([A-Za-z_]\w*)(:\*\*)?\}$/.exec(part);
-      if (!capture || mode === 'guard' || mode === 'possible') {
+      if (!capture || mode === 'possible') {
         throw new Error('Unsupported ' + mode + ' pattern ' + text);
       }
       const name = capture[1]!;
+      if (mode === 'guard') {
+        return reference(text, name);
+      }
       if (capture[2] && parts.length !== 1) {
         throw new Error('A whole value cannot be extended: ' + text);
       }

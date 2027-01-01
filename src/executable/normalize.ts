@@ -83,7 +83,13 @@ function normalizeCaptures(expression: Expression): Expression {
         if (
           tail &&
           uses.get(tail)?.count === 1 &&
-          unless.every((guard) => !Object.hasOwn(guard, tail))
+          unless.every(
+            (guard) =>
+              !Object.hasOwn(guard, tail) &&
+              Object.values(guard).every(
+                (options) => !options.includes('{' + tail + '}'),
+              ),
+          )
         ) {
           return (
             value.slice(0, value.lastIndexOf('/') + 1) + '{' + tail + '}/**'

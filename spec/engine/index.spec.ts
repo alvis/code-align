@@ -73,6 +73,74 @@ describe('two evaluation modes', () => {
   });
 });
 
+describe('bound value exclusions', () => {
+  it('needs distinct witnesses for a conflict or a checkout violation', () => {
+    const check = rule(
+      ['owner({item}, {a:**})', 'owner({item}, {b:**})'],
+      'never',
+      { a: ['{b}'] },
+    );
+    const a = ['owner', 'page', 'teams/a'];
+    const b = ['owner', 'page', 'teams/b'];
+    const another = ['owner', 'other', 'teams/b'];
+    for (const derive of [true, false]) {
+      expect(evaluate([check], [a, a, another], derive).violations).toEqual([]);
+      expect(
+        evaluate([check], [a, b, another], derive).violations.map(
+          (v) => v.facts,
+        ),
+      ).toEqual([
+        [a, b],
+        [b, a],
+      ]);
+    }
+  });
+  it.each([{ x: ['{y}'] }, { y: ['{x}'] }])(
+    'compares a whole value to a segment in either direction with %j',
+    (unless) => {
+      const rules = [
+        rule('pair({x:**}, dir/{y})', 'different({x:**}, {y})', unless),
+      ];
+      const input = [
+        ['pair', 'z', 'dir/z'],
+        ['pair', 'a/z', 'dir/z'],
+        ['pair', '', 'dir/z'],
+        ['pair', 'Z', 'dir/z'],
+      ];
+      const expected = [
+        ['different', '', 'z'],
+        ['different', 'Z', 'z'],
+        ['different', 'a/z', 'z'],
+      ];
+      expect(evaluate(rules, input, true).world.slice(input.length)).toEqual(
+        expected,
+      );
+      expect(
+        evaluate(rules, input, false).violations.map((h) => h.expected),
+      ).toEqual(expected);
+    },
+  );
+  it('combines literal braces, fixed patterns and comparisons without binding new names', () => {
+    const rules = [
+      rule('pair({a:**}, {b:**})', 'never', [
+        { a: ['{b}', '"{b}"', 'ignored/**'] },
+        { a: ['allowed'], b: ['other'] },
+      ]),
+    ];
+    const unequal = ['pair', 'allowed', 'different'];
+    const facts = [
+      ['pair', '', ''],
+      ['pair', '{b}', 'other'],
+      ['pair', 'ignored/sub', 'other'],
+      ['pair', 'allowed', 'other'],
+      unequal,
+    ];
+    expect(evaluate(rules, facts, false).hits.map((h) => h.facts)).toEqual([
+      [unequal],
+    ]);
+  });
+});
+
 describe('indexed joins', () => {
   it('keeps rule order, original premise order and the first explanation after filtering', () => {
     const rules = [

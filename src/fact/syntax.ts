@@ -6,11 +6,21 @@ import { createFileSystem } from '@typescript/native/fs';
 
 import { Problem } from '../rule/index';
 
+import { details } from './declarations';
 import { read } from './files';
-import { importedCalls } from './imported';
+import { importedCalls, writeReceiver } from './imported';
+import {
+  callOrder,
+  context,
+  dynamicImport,
+  importOrder,
+  outer,
+} from './ordering';
+import { signature } from './signature';
 
 import type { Add } from './files';
-import type { Pair, Target } from './imported';
+import type { Candidates, Target } from './imported';
+import type { Statements } from './ordering';
 
 type Emit = (relation: string, ...values: string[]) => void;
 
@@ -37,43 +47,12 @@ const callee = (node: ts.Expression): Target | undefined => {
     : undefined;
 };
 
-const outer = (expression: ts.Expression): ts.Expression => {
-  let node = expression;
-  while (ts.isParenthesizedExpression(node.parent)) {
-    node = node.parent;
-  }
-
-  return node;
-};
-
 const callback = (node: ts.FunctionLikeDeclaration): Target | undefined => {
   if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
     const argument = outer(node);
     const { parent } = argument;
     if (ts.isCallExpression(parent) && parent.arguments.includes(argument)) {
       return callee(parent.expression);
-    }
-  }
-
-  return undefined;
-};
-
-const invocation = (
-  node: ts.CallExpression | ts.NewExpression,
-  enclosing: Target | undefined,
-  emit: Emit,
-): Pair | undefined => {
-  const target = callee(node.expression);
-  if (target) {
-    if (ts.isNewExpression(node)) {
-      emit('constructs', target.text);
-    } else {
-      emit('calls', target.text);
-      if (enclosing) {
-        emit('callIn', enclosing.text, target.text);
-
-        return { runner: enclosing, target, emit };
-      }
     }
   }
 
@@ -90,23 +69,16 @@ const invalidImport = (node: ts.Node, path: string): Problem =>
 
 const imported = (
   node: ts.ImportDeclaration | ts.CallExpression,
-  path: string,
   emit: Emit,
+  imports: { path: string; order: ReturnType<typeof importOrder> },
 ): void => {
+  const { path, order } = imports;
   if (ts.isCallExpression(node)) {
     const specifier = node.arguments[0];
     if (!specifier) {
       throw invalidImport(node, path);
     }
-    emit(
-      'importSyntax',
-      ts.isStringLiteralLikeNode(specifier)
-        ? 'dynamic-literal'
-        : 'dynamic-computed',
-    );
-    if (ts.isAwaitExpression(outer(node).parent)) {
-      emit('importSyntax', 'dynamic-awaited');
-    }
+    dynamicImport(node, ts.isStringLiteralLikeNode(specifier), emit);
 
     return;
   }
@@ -114,6 +86,7 @@ const imported = (
     throw invalidImport(node, path);
   }
   emit('moduleSpecifier', node.moduleSpecifier.text);
+  order(node, node.moduleSpecifier.text);
   const clause = node.importClause;
   if (!clause) {
     emit('importSyntax', 'side-effect');
@@ -199,30 +172,63 @@ const typeSyntax = (node: ts.Node, emit: Emit): void => {
   }
 };
 
-const inspect = (source: ts.SourceFile, path: string, add: Add): Pair[] => {
-  const pairs: Pair[] = [];
+const located =
+  (source: ts.SourceFile, path: string, add: Add): ((node: ts.Node) => Emit) =>
+  (node) =>
+  (relation, ...values) => {
+    const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+    add([relation, path, ...values], path, line);
+  };
+
+const inspect = (source: ts.SourceFile, path: string, add: Add): Candidates => {
+  const candidates: Candidates = { calls: [], writes: new Map() };
+  const statements: Statements = new WeakMap();
+  const imports = { path, order: importOrder(path, add) };
+  const observeSignature = signature(source);
+  const at = located(source, path, add);
+
+  const invocation = (
+    node: ts.CallExpression | ts.NewExpression,
+    enclosing: Target | undefined,
+    emit: Emit,
+  ): void => {
+    const target = callee(node.expression);
+    if (!target) {
+      return;
+    }
+    context(node, { name: target.text, emit }, statements);
+    if (ts.isNewExpression(node)) {
+      emit('constructs', target.text);
+
+      return;
+    }
+    emit('calls', target.text);
+    if (enclosing) {
+      emit('callIn', enclosing.text, target.text);
+    }
+    candidates.calls.push({ runner: enclosing, target, emit });
+  };
   const visit = (node: ts.Node, enclosing?: Target): void => {
     // TypeScript exposes JSDoc as AST children too. Keep documentation
     // annotations separate from source syntax, including in JS files.
     if ((node.flags & ts.NodeFlags.JSDoc) !== 0) {
       return;
     }
-    const emit: Emit = (relation, ...values) => {
-      const line =
-        source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-      add([relation, path, ...values], path, line);
-    };
+    const emit = at(node);
+    details(node, emit, at);
+    observeSignature(node, emit);
+    const receiver = writeReceiver(node);
+    if (receiver) {
+      candidates.writes.set(receiver, emit);
+    }
     if (
       ts.isImportDeclaration(node) ||
       (ts.isCallExpression(node) &&
         node.expression.kind === ts.SyntaxKind.ImportKeyword)
     ) {
-      imported(node, path, emit);
+      imported(node, emit, imports);
     } else if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-      const pair = invocation(node, enclosing, emit);
-      if (pair) {
-        pairs.push(pair);
-      }
+      invocation(node, enclosing, emit);
     } else {
       typeSyntax(node, emit);
     }
@@ -230,10 +236,13 @@ const inspect = (source: ts.SourceFile, path: string, add: Add): Pair[] => {
       ? callback(node)
       : enclosing;
     node.forEachChild((child) => visit(child, scope));
+    if (ts.isSourceFile(node) || ts.isBlock(node)) {
+      callOrder(node, statements);
+    }
   };
   visit(source);
 
-  return pairs;
+  return candidates;
 };
 
 /**

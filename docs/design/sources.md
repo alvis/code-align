@@ -90,23 +90,78 @@ Resolution uses the nearest `tsconfig.json` or `jsconfig.json`, with TypeScript 
 
 `syntax` parses the selected files without loading their imports or using project settings. Syntax errors stop the run. Use `imports` separately for resolved edges. The following relations describe written syntax. They cannot establish runtime behavior, reachability or inferred types.
 
-| Relation                                          | Evidence                                                                                                                                                                          |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sourceLanguage(file, language)`                  | `typescript` or `javascript` by source extension.                                                                                                                                 |
-| `calls(file, callee)`                             | A call through a statically spelled identifier or dotted name, including `this`, `super` and optional chaining.                                                                   |
-| `constructs(file, callee)`                        | A `new` expression with a statically spelled constructor.                                                                                                                         |
-| `callIn(file, enclosing, callee)`                 | A call in an inline arrow or function expression passed directly to the enclosing call. A nested function starts a new scope.                                                     |
-| `importedCallIn(file, module, enclosing, callee)` | Both call targets refer to named imports from the same module. Aliases map back to the imported names. Locally shadowed bindings do not count.                                    |
-| `typeUse(file, type)`                             | An explicit named or qualified type reference, keyword type, `this` type or `null` type. JSDoc annotations are excluded.                                                          |
-| `declares(file, kind, name)`                      | A named `class`, `function`, `interface`, `type` or `enum` declaration.                                                                                                           |
-| `implements(file, className, interfaceName)`      | An explicit `implements` entry on a named class.                                                                                                                                  |
-| `assertion(file, kind)`                           | `as`, `angle`, `non-null`, `satisfies` or `double`. Nested casts can also produce individual cast facts.                                                                          |
-| `moduleSpecifier(file, specifier)`                | The literal source of a static ES import, including external and type-only imports. Re-exports and dynamic imports are outside this relation.                                     |
-| `importSyntax(file, kind)`                        | `side-effect`, `namespace`, `mixed`, `dynamic-literal`, `dynamic-computed` or `dynamic-awaited`. A directly awaited dynamic import also has a literal or computed classification. |
+| Relation                                          | Evidence                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sourceLanguage(file, language)`                  | `typescript` or `javascript` by source extension.                                                                                                                                                                                                                                         |
+| `calls(file, callee)`                             | A call through a statically spelled identifier or dotted name, including `this`, `super` and optional chaining.                                                                                                                                                                           |
+| `constructs(file, callee)`                        | A `new` expression with a statically spelled constructor.                                                                                                                                                                                                                                 |
+| `callIn(file, enclosing, callee)`                 | A call in an inline arrow or function expression passed directly to the enclosing call. A nested function starts a new scope.                                                                                                                                                             |
+| `importedCallIn(file, module, enclosing, callee)` | Both call targets refer to named imports from the same module. Aliases map back to the imported names. Locally shadowed bindings do not count.                                                                                                                                            |
+| `typeUse(file, type)`                             | An explicit named or qualified type reference, keyword type, `this` type or `null` type. JSDoc annotations are excluded.                                                                                                                                                                  |
+| `declares(file, kind, name)`                      | A named `class`, `function`, `interface`, `type` or `enum` declaration.                                                                                                                                                                                                                   |
+| `implements(file, className, interfaceName)`      | An explicit `implements` entry on a named class.                                                                                                                                                                                                                                          |
+| `assertion(file, kind)`                           | `as`, `angle`, `non-null`, `satisfies` or `double`. Nested casts can also produce individual cast facts.                                                                                                                                                                                  |
+| `moduleSpecifier(file, specifier)`                | The literal source of a static ES import, including external and type-only imports. Re-exports and dynamic imports are outside this relation.                                                                                                                                             |
+| `importSyntax(file, kind)`                        | `side-effect`, `namespace`, `mixed`, `dynamic-literal`, `dynamic-computed` or `dynamic-awaited`. A directly awaited dynamic import also has a literal or computed classification. An awaited literal that directly initializes a top-level variable also has `dynamic-top-level-literal`. |
 
 For example, `import { suite as group, run as go } from "runner"` followed by `group(() => go())` in `a.ts` yields `callIn(a.ts, group, go)` and `importedCallIn(a.ts, runner, suite, run)`. A callback parameter named `go` would hide the import. Dotted members retain their suffix. Default, namespace and type-only imports do not establish this relationship.
 
 A spelling alone cannot identify the receiver's type. Computed targets such as `obj[key]()` and the outer call in `factory().run()` lack a static dotted name. The inner `factory()` call is still observable.
+
+#### Bindings and source order
+
+The named-import and parameter checks use the TypeScript 7.1 symbol checker on the selected files in an isolated program. They require one lexical declaration. They do not resolve package implementations, follow re-exports or infer the identity of a value passed to another function.
+
+| Relation                             | Evidence                                                                                                                                                                                                                                      |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `importedCall(file, module, callee)` | A verified named runtime import, including renamed bindings and statically spelled members. A shadowing local with the same spelling does not match.                                                                                          |
+| `parameterWrite(file, name)`         | An assignment, increment, decrement or deletion on a direct property or element of a parameter binding. This includes captures in closures. Rebinding, deeper chains, aliases and mutating method calls are outside the check.                |
+| `staticImport(file, module, site)`   | A top-level static declaration. The site is the path followed by `#` and its one-based ordinal among the file's static imports.                                                                                                               |
+| `nextImport(earlierSite, laterSite)` | Adjacent static declarations in that file's import sequence. Use `nextImport+` for arbitrary separation. This says nothing about module execution order.                                                                                      |
+| `repeatedImport(file, module)`       | A second or later occurrence of the same literal module specifier, regardless of group.                                                                                                                                                       |
+| `importGroup(site, group)`           | First applicable group among `type` (including a nonempty named list of only type bindings), `node` (`node:`), `relative` (`./` or `../`), `alias` (`#`) and `package` (remaining bare specifiers). Absolute paths and URLs can lack a group. |
+| `callNext(file, first, second)`      | Consecutive direct call expression statements in the same block or file, in written order.                                                                                                                                                    |
+| `callContext(file, kind, callee)`    | Direct branch statements (`then`, `else`), `return`, `return-await`, `await`, `throw` and `throw-new` contexts.                                                                                                                               |
+| `catchTest(file, constructor)`       | An initial `if (e instanceof Constructor)` testing the identifier declared by that catch block. The constructor is a spelling.                                                                                                                |
+
+#### Signatures, declarations and JSX
+
+The signature and ordering checks read TypeScript implementation files. They cover top-level named function implementations without overloads and named, non-ambient top-level classes. Arrow functions, contextual signatures and declaration files stay outside this subset.
+
+| Relation                                                           | Evidence                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `returnAnnotation(file, name, form)`                               | `explicit` for a written function return type and `inferred` otherwise.                                                                                                                                                                                                                 |
+| `requiredParameter(file, kind, name, position)`                    | One tuple per one-based position in a `function` or `constructor` whose entire parameter list consists of plain required identifiers. Defaults, destructuring, `this`, rest and optional parameters exclude the whole list. A position of 3 is a concrete witness of a third parameter. |
+| `parameterSyntax(file, name, unguarded-object)`                    | Direct object binding without a default and with an optional marker or an explicit union containing `undefined`.                                                                                                                                                                        |
+| `classField(file, className, field, access)`                       | A named field with access `private`, `protected`, `public` or `hash` for an ECMAScript private name.                                                                                                                                                                                    |
+| `precedes(file, scope, earlier, later)`                            | Distinct groups in written order. In `module` scope the groups are `import`, `re-export`, `type`, `constant`, `class` and `function`. In `class` scope they are `public-method` and `private-method` within one class. Protected, static and bodyless methods do not contribute.        |
+| `lowerInitial(file, kind, name)`                                   | An ASCII lowercase initial on a named class, interface, type alias or enum. This detects only one way to violate PascalCase.                                                                                                                                                            |
+| `exportSyntax(file, kind, name, form)`                             | A direct top-level export of one of those declaration kinds, `documented` with attached JSDoc or `bare` otherwise. This cannot judge documentation quality.                                                                                                                             |
+| `singleLineDoc(file, name)`                                        | A named function declaration with a body, at least one parameter and a single-line JSDoc block.                                                                                                                                                                                         |
+| `jsxElement(file, site, tag)` and `jsxAttribute(file, site, name)` | A simple opening or self-closing JSX tag and its named attributes. Tags with spread attributes and member or namespace tags are skipped. Attribute presence says nothing about its runtime value.                                                                                       |
+
+#### Calls on every branch
+
+`flowCall(file, site, callee)` records a reachable direct call in a supported function body. `beforeCall(file, site, prior)` records a direct call spelling that must already have occurred on every continuing branch reaching that site. Join both the file and the site. For these facts and JSX the site is a source offset local to the file and can change after an edit.
+
+The analysis walks nested blocks, zero-argument calls on simple identifiers, `if` statements testing one identifier, returns and throws. It treats both arms as possible. At a join it intersects the sets of earlier calls, dropping terminated paths. It ignores code following an unconditional exit and calls inside return or throw expressions. An unsupported statement on a continuing path, such as a loop, assignment, optional call or try block, excludes the entire function from these two relations. Absence of a `flowCall` can mean the function was outside the analysis.
+
+For example, “Every call to `send()` must be preceded on every path by a call to `verify()` in the same function.” produces a check on these sites. The first function fails because the false branch can reach `send()` without `verify()`. The second passes because only the verified branch continues.
+
+```ts
+function publish(ready: boolean) {
+  if (ready) verify();
+  send();
+}
+
+function guarded(blocked: boolean) {
+  if (blocked) return;
+  verify();
+  send();
+}
+```
+
+These facts describe paths through the supported statements. The checker cannot prove which inputs occur, what a call does, or which asynchronous operation finishes first.
 
 ### Static configuration
 

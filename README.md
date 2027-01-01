@@ -103,6 +103,9 @@ Write the decision once. Code-align translates supported sentences locally, chec
 | TypeScript and JavaScript | `imports(from, to)`                                                       | Static, type-only, re-exported and literal dynamic imports, including path aliases and package imports |
 | Calls and callbacks       | `calls`, `constructs`, `callIn`, `importedCallIn`                         | Direct calls, constructors and calls inside inline callbacks, including verified named imports         |
 | TypeScript syntax         | `typeUse`, `declares`, `implements`, `assertion`                          | Explicit types, declarations, implementations and assertions                                           |
+| Function signatures       | `requiredParameter`, `returnAnnotation`, `parameterWrite`                 | Plain required positions, written return types and direct property writes on a parameter               |
+| Bindings and order        | `importedCall`, `nextImport`, `precedes`                                  | Named import identity, import sequence and declaration order                                           |
+| Branches and JSX          | `flowCall`, `beforeCall`, `jsxElement`, `jsxAttribute`                    | Prior calls on all continuing branches in simple functions and attributes on individual JSX tags       |
 | Source conventions        | `testFile`, `sourceLanguage`, `suffix`, `moduleSpecifier`, `importSyntax` | Test scope, filenames and import syntax                                                                |
 | Configuration             | `configFile`, `configKey`, `config`, `npmName`                            | Parsed files, nested keys, scalar values and package names                                             |
 | Git index                 | `file(path)`                                                              | Tracked paths, including files already tracked before an ignore rule was added                         |
@@ -143,7 +146,7 @@ The [sentence reference](docs/design/language.md) lists all supported forms. Unr
 | `then: file(docs/index.md)`   | Require this fact for every match.                                        |
 | `possible`                    | Keep a specific fact possible alongside all other possibilities.          |
 | `{name}` · `**` · `{path:**}` | Bind one segment, match any number of segments, or capture a whole value. |
-| `unless`                      | Exempt bindings that match fixed values or patterns.                      |
+| `unless`                      | Exempt bindings matching a literal, a pattern or another bound value.     |
 | `imports+({p:**}, {p:**})`    | Find a nonempty path from a file back to itself.                          |
 | `unchecked`                   | List sentences that still need a person’s review.                         |
 
@@ -230,6 +233,18 @@ Every active rule still runs across the checkout. Deleting a file can break a re
 ---
 
 ## 📖 Usage
+
+### Check decisions in existing prose
+
+With `sources.syntax` enabled, code-align can recognize instructions like “Never mutate parameters.” and “Every function signature must declare its return type.” It will check direct property writes on parameter bindings and unannotated named top-level functions. It keeps the rest visible for review. A locally shadowed variable does not count as the parameter.
+
+```bash
+npx code-align facts parameterWrite
+npx code-align facts returnAnnotation
+npx code-align facts beforeCall
+```
+
+The [fact reference](docs/design/sources.md#calls-on-every-branch) shows which functions support branch analysis and how to interpret missing evidence. The local parser also works on unchanged decisions whose earlier model response contained no rules. A parser upgrade can add findings without another API request.
 
 ### Check calls, types and settings
 

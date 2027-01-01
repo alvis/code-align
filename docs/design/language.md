@@ -26,6 +26,23 @@ Code-align recognizes a few direct instructions about tracked paths. It also kee
 
 These checks accept literal paths in backticks. They cannot tell whether a file belongs in an allowed folder. Test them against local examples before relying on them.
 
+### Checks from scope and order
+
+No separate expression is required for these examples. The full original paragraph stays available for review. Choose [source scopes](sources.md) that include every participating file.
+
+| Source sentence                                                                                         | Enforced subset                                                                                                              |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Sibling folders under `src/areas/` must not import from one another.                                    | Compare the first directory in both resolved paths and ignore a pair when they are equal.                                    |
+| Never call `publish()` imported from `@example/events`.                                                 | Direct calls on a verified named import, including a local alias.                                                            |
+| Never mutate parameters.                                                                                | Direct property and element writes through a parameter binding.                                                              |
+| Every function signature must declare its return type.                                                  | Missing written return annotation on an unoverloaded, named, top-level TypeScript function with a body.                      |
+| Use positional parameters only for up to two required arguments.                                        | A third required identifier in a plain required parameter list.                                                              |
+| Type-only imports must come last.                                                                       | A type-only declaration immediately followed by an identified value import group in the static sequence.                     |
+| Every `<input>` must have a `name` attribute.                                                           | A matching JSX element without a spread or the named attribute.                                                              |
+| Every call to `commit()` must be preceded on every path by a call to `validate()` in the same function. | For [supported branches](sources.md#calls-on-every-branch), a direct call site reachable without an earlier validation call. |
+
+These recognizers use a restricted set of sentence forms and require the relevant built-in relations. They do not turn differences between labeled code examples into policy. Scope or exception wording can leave even a recognizable instruction for review. Review remains essential for exceptions expressed elsewhere or in unfamiliar terms.
+
 ### Checks from source observations
 
 With [syntax and configuration sources](sources.md) enabled, the local parser can recognize additional obligations. It keeps the original text in review because these checks often cover only one part of a decision. Examples include the following.
@@ -98,7 +115,7 @@ entry     = {id: id, states: sentence, when: body, unless?: guards, then: conclu
           | {id: id, states: sentence, possible: ground}
 body      = atom | [atom, …]
 guards    = guard | [guard, …]
-guard     = {name: [pattern, …], …}
+guard     = {name: [choice, …], …}
 conclusion = "never" | head
 replacement = {document: path} | {document: path, states: sentence, id?: id}
 ```
@@ -117,6 +134,8 @@ ground     ::= relation "(" value {"," value} ")"
 head       ::= relation "(" output {"," output} ")"
 pattern    ::= string | whole | part {"/" part}
 part       ::= literal | segment | "**"
+choice     ::= string | "{" name "}" | fixed {"/" fixed}
+fixed      ::= literal | "**"
 output     ::= string | whole | unit {"/" unit}
 unit       ::= literal | segment
 value      ::= string | literal {"/" literal}
@@ -125,13 +144,13 @@ whole      ::= "{" name ":**}"
 literal    ::= [A-Za-z0-9_@.$~%:#=-]+
 ```
 
-In a guard, each pattern is a single argument pattern with no captures. For example, use the YAML scalar `'"archive/a,b"'` to keep a comma inside a quoted literal. A quoted string occupies the whole argument and is always literal, including `"**"` or `"a,b"`. It can denote arbitrary text including the empty string. An unquoted literal denotes itself. Paths have no implicit case folding, dot removal, Unicode normalization or extension inference. Relation arity is a fixed positive integer declared by a source. Every occurrence must agree with it, including seeds. A suffix `+` belongs only to a binary relation in a body. It requires a nonempty directed path. It is neither part of the source name nor legal in a head, guard or seed.
+In a guard, a choice is a fixed pattern or a reference to one bound value. Use the YAML scalar `'"archive/a,b"'` to keep a comma inside a quoted literal. A quoted string occupies the whole argument and is always literal, including `"**"` or `"a,b"`. It can denote arbitrary text including the empty string. An unquoted literal denotes itself. Paths have no implicit case folding, dot removal, Unicode normalization or extension inference. Relation arity is a fixed positive integer declared by a source. Every occurrence must agree with it, including seeds. A suffix `+` belongs only to a binary relation in a body. It requires a nonempty directed path. It is neither part of the source name nor legal in a head, guard or seed.
 
 ## Matching
 
 1. Split unquoted path patterns and actual values on literal slash, preserving empty components. Treat the empty value as zero components. A literal consumes one equal component. `{x}` consumes exactly one nonempty component. `**` consumes zero or more components, including empty ones. Match the entire argument. Thus `docs/**` matches `docs` and `docs/a/b`. For ambiguous splits enumerate all distinct bindings.
 2. `{x:**}` takes an entire text value, including any slashes. Permit it only as a complete argument. Bind each name in one mode throughout a rule. Reuse requires exact equality across positions, atoms and path endpoints. Scope ends with the entry.
-3. Join all body matches on their shared names. Reusing a fact is allowed. With no shared name use the Cartesian product. An `unless` map suppresses a match if **every** key matches at least one of its listed patterns. A list of maps suppresses a match if any map matches. Guards use bound names as keys and fixed patterns without captures as values. They never consult the fact set. Use one map per exceptional tuple to avoid accidentally allowing a cross product.
+3. Join all body matches on their shared names. Reusing a fact is allowed. With no shared name use the Cartesian product. An `unless` map suppresses a match if **every** key matches at least one of its listed choices. A list of maps suppresses a match if any map matches. Both the keys and any references must already be bound in `when`. Guards never consult the fact set. Use one map per exceptional tuple to avoid accidentally allowing a cross product.
 4. For each surviving match, `never` forbids the body. Otherwise substitute the bound names into the head. A head denotes one exact fact. Only segments may appear inside slash templates. Whole captures may only be copied unchanged. New names, anonymous wildcards in outputs, embedded captures such as `pre{x}`, and fact tests in guards fail validation.
 
 For example, `depends({package}, data/billing)` cannot match a two-segment package. The whole capture makes the intended exception reachable.
@@ -147,9 +166,26 @@ checks:
 
 The alternative is to retain segment capture alone, write separate rules for each known depth and use one-segment identifiers for graph nodes. That loses coverage for arbitrary depths. A single-segment variable stays useful in `owns(teams/{t}) → registered({t})`.
 
+### Distinct values
+
+The same fact can satisfy both conditions below. Excluding equal owners means a finding needs two different owners of the same item.
+
+```yaml
+checks:
+  - id: unique-owner
+    states: An item cannot have two different owners.
+    when:
+      - owner({item}, {first:**})
+      - owner({item}, {second:**})
+    unless: { first: ['{second}'] }
+    then: never
+```
+
+A reference always uses `{second}` as the entire choice, even for a whole value captured by `{second:**}`. Compare the exact text, including slashes and empty values. A segment and a whole value can compare equal. The YAML choice `'"{second}"'` matches the literal text `{second}`. The parser rejects `{second:**}` and `prefix/{second}` as guard choices. This rule allows items with no owners and cannot tell two occurrences of the same fact apart.
+
 ## Refusal and termination
 
-Fail before evaluation with file, line, entry ID, offending token, reason and a fix. For example `when: edge({x:**}, a)` with `then: edge(prefix/{x:**}, a)` could grow forever. Reject the composite output. Reject `then: ready({other})` when `other` is unbound. Reject negated conditions, counting, alternatives between facts, existential heads, comparisons between variables in guards and expressions outside the grammar. Explain which operation is unsupported when recognizable and suggest moving the sentence to `unchecked`. The parser cannot recognize a mistranslation of English into a valid rule.
+Fail before evaluation with file, line, entry ID, offending token, reason and a fix. For example `when: edge({x:**}, a)` with `then: edge(prefix/{x:**}, a)` could grow forever. Reject the composite output. Reject `then: ready({other})` when `other` is unbound. Reject negated conditions, counting, alternatives between facts, existential heads, numeric or ordering comparisons and expressions outside the grammar. Explain which operation is unsupported when recognizable and suggest moving the sentence to `unchecked`. The parser cannot recognize a mistranslation of English into a valid rule.
 
 Let S contain every nonempty component of the finite input values, seeds and decoded argument constants in rules, including literal template components. Let V contain all original values, all constants and every instantiation of each finite output template with segments from S. Whole copies introduce no new value. Splitting a generated value produces no new nonempty component beyond S. Induction on derivations keeps every argument in V, even when rules feed one another.
 

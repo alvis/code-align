@@ -75,3 +75,5 @@ lean Checkout.lean
 CI needs no model credentials. When a snapshot exists, `check`, `list`, `facts` and `lean` verify it against current documents. The base comparison uses the snapshot from that revision and refuses to silently drop a previously tracked snapshot. A stale snapshot stops the check with exit 2. A checkout with no enforceable rules fails with exit 1.
 
 The CLI converts the validated rules and optional evidence into data for the bundled Lean evaluator. The exported file contains the evaluator and the consistency theorem. The model never generates executable Lean. The theorem concerns the formal rules. It cannot certify the translation, the supplied evidence or the completeness of the decisions. With no required possibilities, prohibitions alone cannot establish a contradiction. Use the local [check report](json.md) for CI policy and exit status.
+
+See [the evidence research and validation strategy](evidence.md) for the alternatives considered and the checks required before an observation is used for enforcement.

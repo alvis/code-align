@@ -7,8 +7,8 @@ export interface Target {
   root?: ts.Identifier;
 }
 
-export interface Pair {
-  runner: Target;
+interface Invocation {
+  runner: Target | undefined;
   target: Target;
   emit: (relation: string, ...values: string[]) => void;
 }
@@ -40,6 +40,7 @@ const namedImports = (source: ts.SourceFile): Map<string, Binding> => {
     for (const item of names.elements) {
       if (
         item.isTypeOnly ||
+        item.propertyName?.text === 'default' ||
         (item.propertyName && !ts.isIdentifier(item.propertyName))
       ) {
         continue;
@@ -76,40 +77,97 @@ const candidate = (
   );
 };
 
+type Emit = Invocation['emit'];
+
+export interface Candidates {
+  calls: Invocation[];
+  writes: Map<ts.Identifier, Emit>;
+}
+
+const assignment = (node: ts.Node): ts.Expression | undefined => {
+  if (
+    ts.isBinaryExpression(node) &&
+    ts.isAssignmentOperator(node.operatorToken.kind)
+  ) {
+    return node.left;
+  }
+  if (ts.isDeleteExpression(node)) {
+    return node.expression;
+  }
+
+  return ts.isPostfixUnaryExpression(node) ||
+    (ts.isPrefixUnaryExpression(node) &&
+      (node.operator === ts.SyntaxKind.PlusPlusToken ||
+        node.operator === ts.SyntaxKind.MinusMinusToken))
+    ? node.operand
+    : undefined;
+};
+
+const unwrap = (expression: ts.Expression): ts.Expression => {
+  let node = expression;
+  while (
+    ts.isParenthesizedExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isAssertionExpression(node)
+  ) {
+    node = node.expression;
+  }
+
+  return node;
+};
+
 /**
- * Verify lexical identity of the two named imports in one batched lookup.
+ * Find the receiver of a property assignment, update or deletion.
+ * @param node Syntax to inspect
+ * @returns The immediate receiver when it is a lexical identifier
+ */
+export function writeReceiver(node: ts.Node): ts.Identifier | undefined {
+  const target = assignment(node);
+  if (!target) {
+    return undefined;
+  }
+  const access = unwrap(target);
+  if (!ts.isAccessExpression(access)) {
+    return undefined;
+  }
+  const root = unwrap(access.expression);
+
+  return ts.isIdentifier(root) ? root : undefined;
+}
+
+/**
+ * Verify import identities and parameter receivers in a single batched lookup.
  * @param source Parsed source in the isolated program
- * @param pairs Syntactically nested calls from this file
+ * @param candidates Statically named calls and receivers of property writes
  * @param checker TypeScript checker for this snapshot
  */
 export async function importedCalls(
   source: ts.SourceFile,
-  pairs: Pair[],
+  candidates: Candidates,
   checker: Checker,
 ): Promise<void> {
-  if (pairs.length === 0) {
-    return;
-  }
+  const { calls, writes } = candidates;
   const names = namedImports(source);
-  const matches = pairs.flatMap(({ runner, target, emit }) => {
-    const outer = candidate(names, runner);
+  const requested = new Set(writes.keys());
+  const matches = calls.flatMap(({ runner, target, emit }) => {
     const inner = candidate(names, target);
+    if (!inner) {
+      return [];
+    }
+    requested.add(inner.declared);
+    requested.add(inner.used);
+    const outer = runner && candidate(names, runner);
+    if (outer) {
+      requested.add(outer.declared);
+      requested.add(outer.used);
+    }
 
-    return outer && outer.from === inner?.from ? { outer, inner, emit } : [];
+    return { outer, inner, emit };
   });
-  if (matches.length === 0) {
+  if (requested.size === 0) {
     return;
   }
-  const nodes = [
-    ...new Set(
-      matches.flatMap(({ outer, inner }) => [
-        outer.declared,
-        outer.used,
-        inner.declared,
-        inner.used,
-      ]),
-    ),
-  ];
+  const nodes = [...requested];
   const symbols = await checker.getSymbolAtLocation(nodes);
   const bindings = new Map(nodes.map((node, i) => [node, symbols[i]]));
   const verified = ({ used, declared }: Reference): boolean => {
@@ -121,8 +179,21 @@ export async function importedCalls(
     );
   };
   for (const { outer, inner, emit } of matches) {
-    if (verified(outer) && verified(inner)) {
+    if (!verified(inner)) {
+      continue;
+    }
+    emit('importedCall', inner.from, inner.name);
+    if (outer?.from === inner.from && verified(outer)) {
       emit('importedCallIn', outer.from, outer.name, inner.name);
+    }
+  }
+  for (const [id, emit] of writes) {
+    const symbol = bindings.get(id);
+    if (
+      symbol?.declarations.length === 1 &&
+      symbol.declarations[0]!.kind === ts.SyntaxKind.Parameter
+    ) {
+      emit('parameterWrite', id.text);
     }
   }
 }

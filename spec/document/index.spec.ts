@@ -224,6 +224,32 @@ it('flags partial supersession even in the status prefix', () => {
   }
 });
 
+it('canonicalizes both sides of a guard comparison and keeps literals unchanged', () => {
+  const original = {
+    ...first,
+    when: ['pair({x}, {y:**})', 'item({z})'],
+    unless: { x: ['{y}', '"{y}"'] },
+  };
+  const before = [doc('guide.md', [original])];
+  const compare = (value: string) =>
+    review(
+      [
+        doc('guide.md', [
+          {
+            ...first,
+            when: ['item({a})', 'pair({b}, {c:**})'],
+            unless: { b: ['"{y}"', value] },
+          },
+        ]),
+      ],
+      true,
+      before,
+    ).findings;
+  expect(compare('{c}')).toEqual([]);
+  expect(compare('{a}')[0]?.code).toBe('changed-rule');
+  expect(compare('"{c}"')[0]?.code).toBe('changed-rule');
+});
+
 it('compares symmetric joins without enumerating permutations of unrelated names', () => {
   const many =
     'edge(' +

@@ -38,6 +38,40 @@ theorem consistent_iff (required : Fact → Prop) (rules : Rule Fact → Prop) :
 #guard_msgs in
 #print axioms consistent_iff
 
+/-- Retain only the ground instances admitted by a predicate on the bindings. -/
+def enabledInstance {Schema Env : Type}
+    (rules : Schema → Prop) (ground : Schema → Env → Rule Fact)
+    (keep : Schema → Env → Bool) (r : Rule Fact) : Prop :=
+  ∃ s e, rules s ∧ keep s e = true ∧ ground s e = r
+
+/-- A comparison of bound values is independent of the world. Filtering by
+such a comparison preserves the ground consistency criterion. -/
+theorem guarded_consistent {Schema Env : Type}
+    (required : Fact → Prop) (rules : Schema → Prop)
+    (ground : Schema → Env → Rule Fact) (keep : Schema → Env → Bool) :
+    (∃ world : Fact → Prop, (∀ f, required f → world f) ∧
+      ∀ s e, rules s → keep s e = true → (ground s e).holds world) ↔
+      ∀ s e, rules s → keep s e = true → (ground s e).head = none →
+        ¬ ∀ f ∈ (ground s e).body, Forced required (enabledInstance rules ground keep) f := by
+  have base := consistent_iff required (enabledInstance rules ground keep)
+  constructor
+  · rintro ⟨world, start, obey⟩ s e hs he h
+    apply base.mp _ _ ⟨s, e, hs, he, rfl⟩ h
+    refine ⟨world, start, ?_⟩
+    rintro _ ⟨s', e', hs', he', rfl⟩
+    exact obey s' e' hs' he'
+  · intro clear
+    have ok : ∀ r, enabledInstance rules ground keep r → r.head = none →
+        ¬ ∀ f ∈ r.body, Forced required (enabledInstance rules ground keep) f := by
+      rintro _ ⟨s, e, hs, he, rfl⟩
+      exact clear s e hs he
+    obtain ⟨world, start, obey⟩ := base.mpr ok
+    exact ⟨world, start, fun s e hs he => obey _ ⟨s, e, hs, he, rfl⟩⟩
+
+/-- info: 'guarded_consistent' does not depend on any axioms -/
+#guard_msgs in
+#print axioms guarded_consistent
+
 /-- A finite evaluator certifies its result by derivations for every addition
 and closure under every positive instance. These two checks suffice. -/
 theorem result_iff (required : Fact → Prop) (rules : Rule Fact → Prop)

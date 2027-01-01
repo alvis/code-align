@@ -51,7 +51,7 @@ def pattern (ps : List String) (value : String) (env : Env) : List Env :=
 
 def excluded (s : Schema) (env : Env) : Bool :=
   s.guards.any fun guard => guard.all fun (key, choices) =>
-    choices.any fun p => !(pattern p ((env.lookup key).getD "") []).isEmpty
+    choices.any fun p => !(pattern p ((env.lookup key).getD "") env).isEmpty
 
 def render (env : Env) (a : Atom) : Tuple :=
   a.rel :: a.args.map fun arg =>

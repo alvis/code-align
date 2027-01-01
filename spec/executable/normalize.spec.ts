@@ -140,6 +140,9 @@ it('keeps the parser rejection for ambiguous modes, unsupported logic, reused ta
     expression(['file(base/{leaf:**})'], 'other({leaf:**})'),
     expression(['file(base/{leaf:**})'], 'never', [{ leaf: ['drafts'] }]),
     expression(['file({root}/base/{leaf:**})']),
+    expression(['file(base/{leaf:**})', 'entry({x})'], 'never', [
+      { x: ['{leaf}'] },
+    ]),
     expression(['file(base/**/{leaf:**})']),
     expression(['file(../base/{leaf:**})']),
     expression(['file(./{leaf:**})']),

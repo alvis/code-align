@@ -19,8 +19,27 @@ function generate(i) {
     ['edge', target, 'leaf'],
   ];
   const input = ['item', 'src/' + pick(['a', 'a/b', '/a', 'c.d', 'b/z/q'])];
+  // Include equal and unequal bindings, empty whole values, a quoted
+  // placeholder and both directions of a segment/whole comparison.
+  const left = i % 2 ? '@left' : '?left';
+  const right = Math.floor(i / 2) % 2 ? '@right' : '?right';
+  const [a, b] = [
+    ['a', 'a'],
+    ['a', 'b'],
+    ['a/b', 'a/b'],
+    ['a/b', 'a'],
+    ['a', 'a/b'],
+    ['', ''],
+    ['', 'b'],
+    ['a', ''],
+    ['{right}', 'b'],
+    ['é', 'e\u0301'],
+  ][Math.floor(i / 4) % 10];
   const rules = [
     cycle,
+    schema([atom('pair', [left], [right])], atom('distinct', [left], [right]), [
+      [[left, [[right], ['={right}']]]],
+    ]),
     schema([atom('item', s)], atom('name', v), [[['?x', [['=z'], ['=q']]]]]),
     schema([atom('name', v), atom('flag', v)], atom('out', ['=dir', '?x'])),
     schema([atom('out', p)], atom('copy', p)),
@@ -44,6 +63,7 @@ function generate(i) {
   ];
   const shared = [
     input,
+    ['pair', a, b],
     ['flag', pick(['a', 'b', 'c.d'])],
     ['item', pick(['a/a', 'b/a', 'literal/slash', 'src/a/b/b'])],
   ];

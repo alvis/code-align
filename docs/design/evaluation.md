@@ -2,12 +2,12 @@
 
 ## Two questions
 
-| | Can the decisions hold together? | Does this checkout comply? |
-| --- | --- | --- |
-| Initial facts | Union of all active `possible` facts | Complete collected facts with source locations |
-| Positive conclusion | Add the grounded head and explain it | Report a missing head without adding it |
-| Forbidden match | Contradiction | Broken rule |
-| Reachability | Recompute as edges are added | Paths in observed edges only |
+|                     | Can the decisions hold together?     | Does this checkout comply?                     |
+| ------------------- | ------------------------------------ | ---------------------------------------------- |
+| Initial facts       | Union of all active `possible` facts | Complete collected facts with source locations |
+| Positive conclusion | Add the grounded head and explain it | Report a missing head without adding it        |
+| Forbidden match     | Contradiction                        | Broken rule                                    |
+| Reachability        | Recompute as edges are added         | Paths in observed edges only                   |
 
 A seed does not require the current checkout to contain it. An observed fact cannot generate a contradiction by itself. If a page must be registered and registration is forbidden, an observed page alone can break a rule. A **required possible** page makes those two rules inconsistent even in an empty checkout.
 
@@ -34,7 +34,9 @@ Example with required `draft(x)` and `visible(x)`, a join requiring `public(x)` 
 
 Start `lean/` with the supplied `Rule`, `Forced`, `consistent_iff` and axiom check, unchanged. Pin Lean 4.37.1. Retain an automated assertion of the empty axiom list for the theorem. Reject placeholders and added axioms. Audit dependencies of each new correctness theorem in CI. Keep executable comparison separate from kernel proofs.
 
-The axiom-free `consistent_iff` theorem in `lean/Method.lean` covers ground rules. `result_iff` shows why a closed set containing the seeds and justified by derivations would suffice. Lake checks both axiom lists. The executable in `lean/Main.lean` handles segment splitting, joins, guards, positive paths and saturation independently. It uses an explicit bound based on the finite set of possible head arguments. The executable matcher, bound and graph search have differential tests, without a mechanized equivalence proof. Decoding, source extraction, replacement, rendering and the author's interpretation of a sentence remain outside the proof.
+The axiom-free `consistent_iff` theorem in `lean/Method.lean` covers ground rules. `guarded_consistent` proves the same criterion after filtering the instances with a predicate on the rule and its bindings. Comparing two bound values in `unless` depends only on those bindings. Adding facts cannot change the comparison for an existing instance. Guards introduce no new values, so the termination bound stays the same. `result_iff` shows why a closed set containing the seeds and justified by derivations would suffice. Lake checks all three axiom lists.
+
+The executable in `lean/Main.lean` handles segment splitting, joins, guards, positive paths and saturation independently. It uses an explicit bound based on the finite set of possible head arguments. The executable matcher, bound and graph search have differential tests, without a mechanized equivalence proof. Decoding, source extraction, replacement, rendering and the author's interpretation of a sentence remain outside the proof.
 
 ## Detecting disagreement
 

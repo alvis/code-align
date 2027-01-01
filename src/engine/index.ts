@@ -206,7 +206,9 @@ const joinRows = (rule: Rule, index: number, inputs: Table[]): Hit[] => {
       if (
         rule.guards.some((group) =>
           group.every(([name, choices]) =>
-            choices.some((pattern) => match(pattern, names[name]!, {}).length),
+            choices.some(
+              (pattern) => match(pattern, names[name]!, names).length,
+            ),
           ),
         )
       ) {

@@ -9,6 +9,19 @@ import { repository } from '../repository';
 
 import type { Add } from '#fact/files';
 
+// These regression tests assert the original spelling and callback relations.
+const original = new Set([
+  'calls',
+  'constructs',
+  'callIn',
+  'importedCallIn',
+  'typeUse',
+  'declares',
+  'implements',
+  'assertion',
+  'moduleSpecifier',
+  'importSyntax',
+]);
 const inspect = async (lines: string[], path = 'src/demo.ts') => {
   const { root, write } = repository();
   write(path, lines.join('\r\n'));
@@ -17,6 +30,9 @@ const inspect = async (lines: string[], path = 'src/demo.ts') => {
     root,
     [path],
     ([relation, subject, ...values], where, line) => {
+      if (!original.has(relation!)) {
+        return;
+      }
       expect([subject, where]).toEqual([path, path]);
       facts.push([line!, relation!, ...values]);
     },
@@ -229,7 +245,9 @@ it('uses only the selected files even if local imports or project settings are b
   await collectSyntax(root, [], add);
   expect(add).not.toHaveBeenCalled();
   await collectSyntax(root, ['x.tsx', 'x.d.ts', 'y.cjs'], add);
-  expect(add).toHaveBeenCalledTimes(6);
+  expect(add.mock.calls.filter(([[rel]]) => original.has(rel!))).toHaveLength(
+    6,
+  );
   expect(add).toHaveBeenCalledWith(['calls', 'x.tsx', 'view'], 'x.tsx', 1);
   expect(add).toHaveBeenCalledWith(
     ['declares', 'x.d.ts', 'function', 'foo'],

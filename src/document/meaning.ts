@@ -46,13 +46,13 @@ export function meaning(entry: Pick<Entry, 'rule' | 'possible'>): string {
     const rename = (part: string): string => map.get(part) ?? part;
     const atom = (a: (typeof body)[number]): string =>
       serial([a.rel, a.args.map((arg) => arg.map(rename))]);
+    const choices = (options: string[][]): string[] =>
+      [...new Set(options.map((option) => serial(option.map(rename))))].sort();
     const groups = guards
       .map((group) =>
         serial(
           group
-            .map(([name, options]) =>
-              serial([rename(name), [...new Set(options.map(serial))].sort()]),
-            )
+            .map(([name, options]) => serial([rename(name), choices(options)]))
             .sort(),
         ),
       )

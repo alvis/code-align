@@ -34,6 +34,25 @@ describe('rule language', () => {
       }).replacement,
     ).toBe('whole');
   });
+  it('resolves guard references in their original mode and leaves quoted text literal', () => {
+    const entry = parseEntry({
+      ...valid,
+      when: 'pair(src/{x}, {y:**})',
+      unless: { x: ['{y}', '"{y}"', 'skip/**'], y: ['{x}'] },
+    });
+    expect(entry.rule?.guards).toEqual([
+      [
+        ['?x', [['@y'], ['={y}'], ['=skip', '**']]],
+        ['@y', [['?x']]],
+      ],
+    ]);
+    expect(() =>
+      parseEntry({ ...valid, unless: { x: ['{missing}'] } }),
+    ).toThrow('Unbound guard reference missing');
+    expect(() =>
+      parseEntry({ id: 'seed', states: 'Seed.', possible: 'p({x})' }),
+    ).toThrow('Unsupported possible pattern');
+  });
   it.each([
     { when: '!missing(a)' },
     { when: 'file(x,)' },
@@ -47,7 +66,12 @@ describe('rule language', () => {
     { when: 'file(a)', then: 'file(a,b)' },
     { unless: {} },
     { unless: { y: ['a'] } },
-    { unless: { x: ['{x}'] } },
+    { unless: { x: ['{x:**}'] } },
+    { unless: { x: ['**/{x}'] } },
+    { unless: { x: ['{x}/suffix'] } },
+    { unless: { x: ['prefix{x}'] } },
+    { unless: { x: ['{x}{x}'] } },
+    { unless: { x: ['{x} > 2'] } },
     { when: 'item("a" "b")' },
     { when: String.raw`r("\ud800")` },
     { count: 2 },
