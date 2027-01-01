@@ -41,6 +41,21 @@ Settings and repository fact commands execute local code. Git, the settings chil
 - Local checks run on every invocation. A settings change alone does not prompt the model again. Review the source catalog and coverage when the available evidence changes.
 - Missing response IDs get one targeted retry. Duplicate, reordered or still missing results stop compilation. Malformed checks, unknown relations, stale quotations and concurrent edits prevent replacing the old snapshot. Only a successful compilation persists results. Running again after failure can incur charges for unsaved inputs.
 
+## Repeated checks and generated syntax
+
+Two passages in one document may describe the same rule. The compiler keeps the first check and records each additional occurrence as a `repeats` reference with the check ID and that passage’s own verbatim quote. A single passage with repeats also stores segment metadata. Changing capture names or the order of conditions can still give the same rule. Different conditions, exceptions or consequences keep separate checks. Each document has its own checks.
+
+Every occurrence must pass quotation validation in its own passage. If the first passage disappears, a surviving passage can supply the check and its quote offline. To remove a check during review, also remove its repeat references and update the primary segment’s check count. Omit empty `repeats` lists.
+
+Before computing a generated check ID, the compiler recognizes a few mistakes in the provider’s notation.
+
+- If a whole value is bound as `{path:**}`, later uses of that name as a complete argument retain that mode. A missing closing brace on a repeated whole capture can be restored.
+- A final unused capture in `file(build/{child:**})` becomes `file(build/{child}/**)`. It still requires at least one descendant. A capture used elsewhere or in an exception cannot be rewritten this way.
+- A consequence such as `never public({item})` becomes an extra positive condition and a standalone `never`. The extra fact must first pass all restrictions on a demanded fact.
+- A required file with bracketed path segments can be treated as a literal when the exact path appears as inline code in the quoted source.
+
+These conversions apply only to incoming proposals. The normal grammar still validates the result, including arities and capture bindings. The original decision, its quote and existing snapshots are never rewritten to make an invalid proposal pass. Review the resulting scope before committing.
+
 ## Reviewing meaning
 
 For a rule about a particular configuration file, ask whether the filename is required or just appears in an example. For a boundary rule, look for a permitted exception and try a code change that exercises it. Check whether a later decision has retired the restriction. Compare the intended paths with `code-align facts`. A detected quote establishes provenance. It cannot establish that a translation is correct.

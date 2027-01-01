@@ -383,3 +383,56 @@ it('rediscovers local syntax checks when source capabilities change without retr
   expect(doc.unchecked).toContain('Review deployment context.');
   expect(send).not.toHaveBeenCalled();
 });
+
+it('enforces one check for repeated obligations and promotes the surviving quote offline', async () => {
+  const { root, write, raw, record } = setup();
+  const other = 'Only keep drafts in temporary folders.';
+  write(path, first + other);
+  send
+    .mockResolvedValueOnce(boundaries(1))
+    .mockResolvedValueOnce(result([first, 'drafts'], [other, 'drafts']));
+  await compile(root, model, generate);
+  const initial = record();
+  expect(initial.checks).toHaveLength(1);
+  const { id } = initial.checks[0] as { id: string };
+  expect(initial.segments).toEqual([
+    segment(first),
+    { ...segment(other, 0), repeats: [{ id, states: other }] },
+  ]);
+  const prior = raw();
+  send.mockClear();
+  expect(await compile(root, model, generate)).toContain('new model inputs 0');
+  expect(send).not.toHaveBeenCalled();
+  expect(raw()).toBe(prior);
+  expect(() =>
+    parseLock(prior.replace('"id": "' + id + '"', '"id": "different"')),
+  ).toThrow('Unknown repeated check');
+  initial.segments![1]!.repeats![0]!.states = first.trim();
+  expect(() => replay(path, first + other, { generated: initial })).toThrow(
+    'segment or quotation',
+  );
+  write(path, other);
+  send.mockClear();
+  expect(await compile(root, model, generate)).toContain('new model inputs 0');
+  expect(send).not.toHaveBeenCalled();
+  expect(record().checks).toEqual([
+    { ...(initial.checks[0] as object), states: other },
+  ]);
+  expect(record().review).toEqual(['Review drafts']);
+});
+
+it('fails on an invented quote in a duplicate passage and leaves the snapshot untouched', async () => {
+  const { root, write, raw } = setup();
+  write(path, last);
+  send.mockResolvedValueOnce(result([last, 'cache']));
+  await compile(root, model, generate);
+  const saved = raw();
+  write(path, first + middle);
+  send
+    .mockResolvedValueOnce(boundaries(1))
+    .mockResolvedValueOnce(result([first, 'drafts'], [first, 'drafts']));
+  await expect(compile(root, model, generate)).rejects.toThrow(
+    'segment or quotation',
+  );
+  expect(raw()).toBe(saved);
+});

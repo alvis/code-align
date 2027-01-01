@@ -1,8 +1,10 @@
 import { sourceHash } from '../document/generated';
+import { meaning } from '../document/meaning';
+import { object, parseEntry, string } from '../rule/index';
 
 import { blocks, splitDecisions } from './segments';
 
-import type { Generated } from '../document/generated';
+import type { Generated, Segment } from '../document/generated';
 
 import type { Generate } from './compile';
 
@@ -22,10 +24,21 @@ const unchanged = (source: string, prior: Generated): Map<number, Part> => {
   }
   starts.add(position);
   const found = new Map<number, Part>();
+  const byId = new Map(
+    prior.checks.map((value) => {
+      const check = object(value);
+
+      return [string(check.id), check];
+    }),
+  );
   let count = 0;
   let notes = 0;
   for (const s of prior.segments!) {
     const checks = prior.checks.slice(count, count + s.checks);
+    // A later passage can survive an edit that removes the first occurrence.
+    for (const { id, states } of s.repeats ?? []) {
+      checks.push({ ...byId.get(id), states });
+    }
     const review = prior.review.slice(notes, notes + s.notes);
     count += s.checks;
     notes += s.notes;
@@ -50,6 +63,20 @@ const unchanged = (source: string, prior: Generated): Map<number, Part> => {
   return found;
 };
 
+// Defer malformed candidates to the snapshot validator, which can report
+// the document and the original error. Never let a bad candidate disappear.
+const identify = (
+  value: unknown,
+): { id: string; states: string; key: string } | undefined => {
+  try {
+    const entry = parseEntry(value);
+
+    return { id: entry.id, states: entry.states, key: meaning(entry) };
+  } catch {
+    return undefined;
+  }
+};
+
 const gather = (
   id: string,
   parts: Part[],
@@ -57,17 +84,32 @@ const gather = (
 ): Outputs[number] => {
   const checks: unknown[] = [];
   const review: string[] = [];
+  const seen = new Map<string, string>();
   const segments = parts.map(({ source, model, answer }) => {
     const row = typeof answer === 'number' ? results[answer]! : answer;
-    checks.push(...row.checks);
+    const repeats: NonNullable<Segment['repeats']> = [];
+    const start = checks.length;
+    for (const value of row.checks) {
+      const entry = identify(value);
+      if (entry) {
+        const prior = seen.get(entry.key);
+        if (prior) {
+          repeats.push({ id: prior, states: entry.states });
+          continue;
+        }
+        seen.set(entry.key, entry.id);
+      }
+      checks.push(value);
+    }
     review.push(...row.review);
 
     return {
       length: source.length,
       hash: sourceHash(source),
       model,
-      checks: row.checks.length,
+      checks: checks.length - start,
       notes: row.review.length,
+      ...(repeats.length > 0 && { repeats }),
     };
   });
 
@@ -78,7 +120,7 @@ const gather = (
     checks,
     review,
     ...(sent !== 1 && { sent }),
-    ...(parts.length > 1 && { segments }),
+    ...((parts.length > 1 || segments[0]?.repeats) && { segments }),
   };
 };
 

@@ -28,6 +28,7 @@ export interface Segment {
   model: string;
   checks: number;
   notes: number;
+  repeats?: Array<{ id: string; states: string }>;
 }
 
 export interface Generated {
@@ -59,7 +60,8 @@ const isCount = (n: unknown): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
 
 const segment = (value: unknown): Segment => {
-  const row = object(value, ['length', 'hash', 'model', 'checks', 'notes']);
+  const keys = ['length', 'hash', 'model', 'checks', 'notes', 'repeats'];
+  const row = object(value, keys);
   const hash = string(row.hash);
   if (
     !/^[a-f0-9]{64}$/.test(hash) ||
@@ -77,6 +79,13 @@ const segment = (value: unknown): Segment => {
     model: string(row.model),
     checks: row.checks,
     notes: row.notes,
+    ...('repeats' in row && {
+      repeats: list(row.repeats).map((item) => {
+        const ref = object(item, ['id', 'states']);
+
+        return { id: string(ref.id), states: string(ref.states) };
+      }),
+    }),
   };
 };
 
@@ -108,6 +117,12 @@ const record = (value: unknown): Generated => {
     ids.add(id);
   }
 
+  const segments =
+    'segments' in row ? list(row.segments).map(segment) : undefined;
+  if (segments?.some((part) => part.repeats?.some(({ id }) => !ids.has(id)))) {
+    throw new Error('Unknown repeated check in ' + path);
+  }
+
   return {
     path,
     hash,
@@ -115,7 +130,7 @@ const record = (value: unknown): Generated => {
     effort: row.effort,
     checks,
     review: list(row.review, true).map(string),
-    ...('segments' in row && { segments: list(row.segments).map(segment) }),
+    ...(segments && { segments }),
   };
 };
 
@@ -153,7 +168,10 @@ const verifySegments = (text: string, generated: Generated): void => {
     const entries = generated.checks.slice(count, count + part.checks);
     if (
       sourceHash(passage) !== part.hash ||
-      entries.some((check) => !passage.includes(string(object(check).states)))
+      entries.some(
+        (check) => !passage.includes(string(object(check).states)),
+      ) ||
+      part.repeats?.some(({ states }) => !passage.includes(states))
     ) {
       throw invalid('Invalid segment or quotation in ' + generated.path);
     }

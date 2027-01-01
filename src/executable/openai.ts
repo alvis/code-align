@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { list, object, Problem, string } from '../rule/index';
 
+import { normalizeExpression } from './normalize';
 import { passages } from './passages';
 import { requestBody } from './prompt';
 
@@ -13,13 +14,19 @@ type Outputs = Awaited<ReturnType<Generate>>;
 const check = (value: unknown): unknown => {
   const row = object(value, ['quote', 'when', 'then', 'unless']);
   const states = string(row.quote);
-  const when = list(row.when, true).map(string);
-  const then = string(row.then);
   const unless = list(row.unless, true).map((item) => {
     const guard = object(item, ['name', 'values']);
 
     return { [string(guard.name)]: list(guard.values).map(string) };
   });
+  const { when, then } = normalizeExpression(
+    {
+      when: list(row.when, true).map(string),
+      then: string(row.then),
+      unless,
+    },
+    states,
+  );
   if (when.length === 0 && unless.length > 0) {
     throw new Error('A possibility cannot have exceptions');
   }

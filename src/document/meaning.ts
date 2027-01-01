@@ -6,7 +6,7 @@ const serial = (value: unknown): string => JSON.stringify(value);
  * @param entry Check to compare
  * @returns Structural key for comparing two revisions
  */
-export function meaning(entry: Entry): string {
+export function meaning(entry: Pick<Entry, 'rule' | 'possible'>): string {
   if (!entry.rule) {
     return serial(entry.possible);
   }
